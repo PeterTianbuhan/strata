@@ -39,7 +39,7 @@ export class Orbit {
 // always goes around that same point, even with an asymmetric assembly.
 export function compose(node:Study,progress:number,aspect:number,orbit=new Orbit()) {
   const portrait=1-smooth(.63,1.2,aspect)
-  const shot=node.frame(progress,portrait)
+  const shot=node.frame(progress,portrait,smooth(1.63,2.38,aspect))
   node.body.updateWorldMatrix(true,true)
   const rad=Math.PI/180
   const rotation=new T.Quaternion().setFromEuler(new T.Euler(-shot.el*rad,shot.az*rad,-shot.bank*rad,'YXZ'))

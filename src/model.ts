@@ -15,7 +15,7 @@ export interface Study {
   title: string
   body: T.Group
   branches: Study[]
-  frame: (progress:number,portrait:number)=>Shot
+  frame: (progress:number,portrait:number,wide?:number)=>Shot
   bounds: Box[]
   lens?:boolean
   hitArea?:T.Object3D[]

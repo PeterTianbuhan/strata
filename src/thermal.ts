@@ -78,6 +78,33 @@ function shellSection(p:Parent,angle:number) {
     box(lip,reclaimed,.051,.52,2*h,0,-2.18,0,.023)
   }
 }
+// Both stamped jaws and the tube meshes are made from the same splines.
+// The uppermost tube bends around the power receptacle before fanning out.
+function route(i:number):Vec[]{
+  const v=row(i),y=(i-1.5)*6.36,z=7.76
+  const lead:Vec[]=[[-110,v,13.76],[-102,v,13.76],[-92,v*.914,13.76],
+    [-83,y*1.24,12.32],[-71,y,9.71],[-60,y,9.71],[-31,y,9.71],
+    [-17,y,9.91],[-8,y+(v-y)*.36,12.58]]
+  if(i===3)lead.push([9,20.71,13.81],[21,20.34,12.4],[37,20.41,z],[47,21.8,z],[64,v,z],[85,v,z],[111,v,z])
+  else lead.push([9,v,13.81],[21,v,12.4],[37,v,z],[47,v,z],[59.24,v,z])
+  if(i===2)lead.pop()
+  if(i<2)lead.push([85,v,z],[111,v,z])
+  return lead
+}
+const curves=[0,1,2,3].map(i=>new T.CatmullRomCurve3(route(i).map(p=>new T.Vector3(...p))))
+function profiles(x:number){
+  return curves.map((curve,i)=>{
+    if(i===2&&x>47)return {y:row(i),z:7.76,sy:0,sz:0}
+    let l=0,r=1
+    for(let k=0;k<17;k++){
+      const u=(l+r)*.5
+      if(curve.getPoint(u).x<x)l=u
+      else r=u
+    }
+    const {y,z}=curve.getPoint(l),axis=curve.getTangent(l)
+    return {y,z,sy:axis.y/axis.x,sz:axis.z/axis.x}
+  })
+}
 function tubes(){
   const node=study('pipe','热管')
   const outside=group(node.body)
@@ -95,23 +122,17 @@ function tubes(){
   for(const side of [1,-1]){
     const extension=group(cut)
     if(side<0)extension.rotation.y=Math.PI
-    const len=side>0?39.98:23
-    lathe(extension,copper,[[2.81,11.746],[2.72,11.76],[2.37,11.76],[2.37,len],[2.81,len],[2.81,11.746]])
-    lathe(extension,oxidized,[[2.41,11.772],[1.91,11.772],[1.91,len],[2.44,len],[2.41,11.772]])
+    const len=side>0?40:24
+    lathe(extension,copper,[[2.37,11.76],[2.72,11.76],[2.83,11.79],[2.83,len],[2.38,len],[2.37,11.76]])
+    lathe(extension,oxidized,[[1.91,11.762],[2.41,11.762],[2.41,len],[1.91,len],[1.91,11.762]])
     disc(extension,M.black,2.44,.018,0,0,len-.056)
   }
   const pores=group(bed)
   sinter(pores)
   for(let i=0;i<4;i++){
     const g=i===2?middle:outside
-    const v=row(i),y=(i-1.5)*6.36,z=7.76
-    const path:Vec[]=[[-110,v,13.76],[-102,v,13.76],[-92,v*.914,13.76],
-      [-83,y*1.24,12.32],[-71,y,9.71],[-60,y,9.71],[-31,y,9.71],
-      [-17,y,9.91],[-8,y+(v-y)*.36,12.58],[9,v,13.81],[21,v,12.4],
-      [37,v,z],[47,v,z],[59.24,v,z]]
-    if(i!==2) path.push([85,v,z],[111,v,z])
-    pipe(g,copper,path,2.83,124,32)
-    if(i===2)pipe(g,copper,[[82.76,v,z],[104,v,z],[111,v,z]],2.83,14,36)
+    const v=row(i),z=7.76
+    pipe(g,copper,route(i),2.83,162,32)
     for(const side of [-1,1]){
       const x=side===1?111:-110
       const tip=group(g,x,v,side===1?z:13.76)
@@ -130,8 +151,8 @@ function tubes(){
     outside.position.y=-34*smooth(.24,.93,t)
     outside.visible=t<.85
     const dz=11.3*a+35*smooth(.44,.87,t)
-    lid.position.set(-.48*dz,.916*dz,0)
-    pores.visible=t>.23
+    lid.position.set(-.866*dz,.5*dz,0)
+    pores.visible=t>.186
     window.position.set(71*s+3.1*s*(1-s),11.25*s,10.63-2.87*s)
     const rest=Math.exp(Math.log(222)*(1-s)+Math.log(20.65)*s)
     window.scale.set(rest,rest*.287+4,rest*.042+6.32)
@@ -144,67 +165,124 @@ function tubes(){
 // The I/O-side fins run along the card. At the far end the fins turn through
 // ninety degrees, and the reverse edge is scooped toward the rotor axis.
 function fins(){
-  const front=group(),rear=group()
+  const front=group(),rear=group(),shoe=group()
+  // At each section a tilted round tube makes an ellipse in the plane of the
+  // fin. Its two halves fit the upper and lower openings of the stamped leaves.
+  const radius=2.916
+  function height(y:number,section:ReturnType<typeof profiles>){
+    let lower=10.478
+    for(const q of section){
+      const dy=y-q.y,k=1+q.sy*q.sy,u=radius*radius-dy*dy/k
+      if(u<0)continue
+      lower=Math.max(lower,q.z+dy*q.sy*q.sz/k+Math.sqrt(u*(1+q.sz*q.sz/k)))
+    }
+    return lower
+  }
+  const track=Array.from({length:126},(_,i)=>{
+    const x=-110.27+i*.882
+    return {x,section:profiles(x)}
+  })
   const n=78
   for(let i=0;i<n;i++){
     const y=(i-(n-1)/2)*1.128
-    const left=113.26-6*smooth(34,44,Math.abs(y)),right=-6.7+.19*Math.abs(y)
-    box(front,M.carbon,left+right,.37,8.58,(right-left)/2,y,15.22,.124)
-    box(front,carbon,left+right,.63,.25,(right-left)/2,y,19.38,.088)
-  }
-  // Folded lips continue behind the four exhaust apertures at the bracket.
-  for(let i=0;i<59;i++){
-    const y=(i-29)*1.228
-    box(front,M.carbon,7.94,.392,16.21,-117.16,y,22.85,.087)
-    box(front,carbon,.45,.456,16.5,-121.03,y,22.85,.067)
+    const exhaust=Math.abs(y)<36.5
+    const left=exhaust?-121.24:-112.21+6*smooth(36,44,Math.abs(y)),right=-5.23+.106*Math.abs(y)
+    const fin=new T.Shape()
+    fin.moveTo(right,19.51)
+    if(exhaust){
+      fin.lineTo(-112.7,19.51)
+      fin.lineTo(-113.46,20.23)
+      fin.lineTo(-113.46,30.807)
+      fin.lineTo(-114,31.188)
+      fin.lineTo(left,31.188)
+      fin.lineTo(left,14.53)
+      fin.lineTo(-114.38,14.53)
+      fin.lineTo(-113.78,13.81)
+      fin.lineTo(-113.78,10.63)
+      box(front,carbon,.45,.565,16.54,-121.171,y,22.846,.079)
+      box(front,carbon,7.808,.566,.213,-117.371,y,31.139,.068)
+    }else{
+      fin.lineTo(left,19.51)
+      fin.lineTo(left,10.59)
+    }
+    let h=10.54
+    for(const {x,section} of track){
+      if(x<Math.max(-113,left+.138)||x>=right-.078)continue
+      h=height(y,section)
+      fin.lineTo(x,h)
+    }
+    fin.lineTo(right,h);fin.closePath()
+    plate(front,M.carbon,fin,.351,0,y,0,0,2).rotation.x=Math.PI/2
+    const l=exhaust?-113.1:left
+    box(front,carbon,right-l,.587,.247,(right+l)/2,y,19.451,.088)
   }
   for(const side of [1,-1]){
-    box(front,M.graphite,7.9,73.4,.538,-117.16,0,22.82+side*8.17,.136)
+    box(front,M.graphite,7.9,73.4,.472,-117.16,0,22.846+side*8.39,.133)
   }
   for(const y of [-41.65,41.65]){
-    box(front,M.smoke,95,2.79,.64,-55,y,10.86,.22)
-    for(let j=0;j<12;j++)box(front,M.steel,.81,3.24,.57,-99+j*8,y,10.87,.13)
+    box(front,M.smoke,95,2.79,.64,-55,y,10.57,.22)
+    for(let j=0;j<12;j++)box(front,M.steel,.81,3.24,.57,-99+j*8,y,10.55,.13)
   }
-  // Profile the folded fin edges individually so the openings have real depth.
   for(let i=0;i<76;i++){
     const x=6.2+i*1.414
-    const half=Math.min(43.73,21+x*.72)
-    const outline=new T.Shape()
-    outline.moveTo(-19.52,-half)
-    outline.lineTo(-19.52,half)
-    for(let j=0;j<=26;j++){
-      const y=half-2*half*j/26
-      const bowl=Math.exp(-((x-70)**2+y*y)/780)
-      const z=x>41?(-2.67+7.65*bowl):Math.max(3.1,7.76-.06*x)
-      outline.lineTo(-z,y)
-    }
-    outline.closePath()
-    const panel=plate(rear,carbon,outline,.329,x,0,0,.047,2,1)
-    panel.rotation.y=Math.PI/2
-    box(rear,M.graphite,.55,half*2,.25,x,0,19.47,.075)
-    const height=Math.min(44.69,1.071*Math.max(0,(x-2.5)),44.72-.158*Math.max(0,x-104.8)**2)
-    if(height>1.54){
-      const lower=x<42?4.75:3.84
-      box(rear,M.carbon,.376,height*2,lower+4.18,x,0,(lower-4.18)*.5,.129)
-      box(rear,carbon,.486,height*2,.52,x,0,-4.012,.194)
+    const lo=-Math.min(43.73,35+x*.61)
+    const hi=43.73-19.06*smooth(7.5,16,x)*(1-smooth(45,58,x))
+    const section=profiles(x)
+    for(const sign of [1,-1]){
+      const outline=new T.Shape()
+      outline.moveTo(-(section[0].z+.117*sign),lo)
+      for(const q of section){
+        const k=1+q.sy*q.sy
+        const yr=radius*Math.sqrt(k)
+        for(let j=0;j<=15;j++){
+          const a=Math.PI*j/15,dy=-yr*Math.cos(a)
+          const z=q.z+dy*q.sy*q.sz/k+sign*(.117+Math.sin(a)*radius*Math.sqrt(1+q.sz*q.sz/k))
+          outline.lineTo(-z,q.y+dy)
+        }
+      }
+      outline.lineTo(-(section[3].z+.117*sign),hi)
+      if(sign===1){
+        outline.lineTo(-19.52,hi)
+        outline.lineTo(-19.52,lo)
+        box(rear,M.graphite,.573,hi-lo,.26,x,(lo+hi)*.5,19.47,.072)
+      }else{
+        const lip=Math.min(44.14,x-2.43,44.72-.167*Math.max(0,x-104.8)**2)
+        const cap=Math.min(hi,lip),foot=Math.max(lo,-lip)
+        if(cap<hi-.01){
+          outline.lineTo(-4.43,hi)
+          outline.lineTo(-4.43,cap+.02)
+        }
+        outline.lineTo(4.174,cap)
+        outline.lineTo(4.174,foot)
+        if(foot>lo+.01){
+          outline.lineTo(-4.43,foot-.02)
+          outline.lineTo(-4.43,lo)
+        }
+        box(shoe,carbon,.522,cap-foot,.325,x,(cap+foot)*.5,-4.044,.128)
+      }
+      outline.closePath()
+      plate(sign===1?rear:shoe,carbon,outline,.347,x,0,0,0,2).rotation.y=Math.PI/2
     }
   }
-  return [batch(front),batch(rear)]
+  return [batch(front),batch(rear),batch(shoe)]
 }
 export function cooler(){
   const node=study('cooler','散热模组')
-  const [left,right]=fins()
+  const [left,right,lower]=fins()
   const base=coldShoe()
-  node.body.add(left,right,base)
+  node.body.add(left,right,base,lower)
   const pipes=attach(node,tubes())
-  node.branches[0].hitArea=[left,right,base]
-  node.bounds=[envelope(left,[114,91,10],[-59,0,15]),envelope(right,[114,91,23],[61,0,8]),
+  node.branches[0].hitArea=[left,right,base,lower]
+  node.bounds=[envelope(left,[119,91,21],[-62,0,20]),envelope(right,[114,91,13],[61,0,13]),
+    envelope(lower,[114,91,18],[61,0,4]),
     envelope(base,[126,75,8],[-46,0,6]),envelope(pipes,[228,73,11],[0,0,10])]
   node.frame=(t,portrait)=>{
     const a=smooth(0,.87,t),b=smooth(.21,1,t)
-    left.position.set(-8*a,0,(67+53*portrait)*a)
-    right.position.set(8*b,0,69*a+(11+53*portrait)*b)
-    base.position.set(19*b,11*b,(-58-46*portrait)*a)
+    const lift=smooth(.11,.96,t)
+    left.position.set(-7*b,0,(64+104*portrait)*a)
+    right.position.set(7*b,0,65*a+(4+104*portrait)*b)
+    lower.position.set(6*b,0,-(63+112*portrait)*lift)
+    base.position.set(-12*b,1.8*b,-(73+111*portrait)*a)
     base.rotation.x=2.19*smooth(.36,.94,t)
     return {az:-30-3*a+26*a*portrait,el:22+26*a,bank:1-20*a+portrait*(44-33*a),
       fill:.81+.04*a,tint:[.28*a,.1*a,-.045*a],exposure:.898}

@@ -185,16 +185,25 @@ export function shroud() {
   const right=attach(node,fan('fan-r'),fanX,0,28.31)
   node.bounds=[envelope(frame,[242,100,38],[0,0,16]),envelope(left,[92,92,13],[0,0,0],true),
     envelope(right,[92,92,13],[0,0,0],true),envelope(carrier,[235,93,13],[0,0,27])]
-  node.frame=(t,portrait)=>{
+  node.frame=(t,portrait,wide=0)=>{
     const a=smooth(.02,.74,t),b=smooth(.16,1,t)
-    left.position.z=28.31+83*a+(18+68*portrait)*b
-    right.position.z=28.31+(72+68*portrait)*b+29*a
+    const rise=portrait*smooth(.085,.761,t)
+    const sweep=portrait*smooth(.068,.376,t)*(1-smooth(.384,.756,t))
+    const spread=wide*smooth(.086,.99,t)
+    const unfold=wide*smooth(.382,.981,t)
+    left.position.z=28.31+83*a+21*b+204*rise+204*spread
+    right.position.z=28.31+75*b+29*a+204*rise+204*spread
+    left.rotation.x=right.rotation.x=-.274*b+.156*unfold
+    left.rotation.y=right.rotation.y=-.48*unfold
+    left.position.z-=27*unfold
+    right.position.z+=27*unfold
+    frame.rotation.y=carrier.rotation.y=-.327*unfold
     left.rotation.z=a*1.52
     right.rotation.z=b*1.52
-    carrier.position.z=(47+34*portrait)*b
+    carrier.position.z=43*b+72*rise+73*spread
     
-    frame.position.z=(-45-30*portrait)*b
-    return {az:-30-5*a+portrait*a*27,el:22+34*b,bank:-5-18*b+portrait*(48-31*b),fill:.839+.042*portrait,exposure:1.02+.237*b}
+    frame.position.z=-45*b-88*rise-102*spread
+    return {az:-26-(15+22*wide)*a+portrait*a*32+26*sweep,el:18+(41-46*wide)*b+11*sweep,bank:(3-32*b+26*spread)*(1-portrait)+portrait*(66-71*smooth(.081,.654,t)),fill:.861+.038*portrait,exposure:.97+.163*b}
   }
   return node
 }

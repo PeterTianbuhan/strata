@@ -14,14 +14,32 @@ export function card() {
   node.bounds=[envelope(shell,[242,100,37],[0,0,16.7]),envelope(back,[242,100,3],[0,0,-3]),
     envelope(sink,[232,93,22],[0,0,9]),envelope(pcb,[154,108,8],[-40,-6,2]),
     envelope(panel,[37,105,14],[15,-2,5]),envelope(panel,[30,16,1],[16,-62,0])]
-  node.frame=(t,portrait)=>{
-    const a=smooth(.06,.95,t),b=smooth(.17,1,t),c=smooth(.01,.48,t)
-    shell.position.set(0,0,a*(126+65*portrait)+c*8)
-    back.position.z=-b*(57+32*portrait)
-    sink.position.z=(57+33*portrait)*b
+  node.frame=(t,portrait,wide=0)=>{
+    const a=smooth(.061,.95,t),b=smooth(.17,1,t),c=smooth(.01,.48,t)
+    const tilt=smooth(.413,.962,t)
+    const rise=portrait*smooth(.119,.747,t)
+    const sweep=portrait*smooth(.073,.388,t)*(1-smooth(.393,.742,t))
+    const spread=wide*smooth(.086,.99,t)
+    const unfold=wide*smooth(.382,.981,t)
+    shell.position.set(0,0,a*131+184*rise+c*7+203*spread)
+    shell.rotation.x=-(.276+.107*portrait)*tilt+.167*unfold
+    shell.rotation.y=-.409*unfold
+    back.position.z=-b*66-82*rise-126*spread
+    back.rotation.y=-.296*unfold
+    sink.position.z=59*b+82*rise+87*spread
+    sink.rotation.y=-.266*unfold
+    pcb.rotation.x=-.167*tilt+.091*unfold
+    pcb.rotation.y=-.438*unfold
     loosen(panel,t)
-    panel.position.x=-122.46-(21-3*portrait)*smooth(.173,.462,t)
-    return {az:-34-3*a+portrait*a*28,el:22+35*a+portrait*a*2,bank:4-23*a+portrait*(48-37*a),fill:.802+.047*a+portrait*.037,exposure:.74+.18*a}
+    panel.position.x=-122.46-(27-4*portrait)*smooth(.173,.462,t)
+    panel.rotation.y=-Math.PI*.5+.454*tilt-.322*unfold
+    panel.position.z=-108*unfold
+    panel.position.y=-84*unfold
+    panel.rotation.x=1.497*unfold
+    return {az:-27-18*a+(37*portrait-19*wide)*a+26*sweep,el:9.67+48*a-42*wide*a+14*sweep,
+      bank:(6.24-36.41*a+wide*(28*a-5))*(1-portrait)+portrait*(68-73*smooth(.081,.629,t)),
+      fill:.841+.028*a+portrait*.036,
+      exposure:.78+.183*a}
   }
   node.frame(0,0)
   return node

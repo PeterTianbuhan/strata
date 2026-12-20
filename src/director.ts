@@ -57,7 +57,7 @@ export class Director {
     }
     for(let j=0;j<path.length-1;j++){
       const ancestor=path[j]
-      ancestor.frame(1,1-smooth(.63,1.2,this.studio.camera.aspect))
+      ancestor.frame(1,1-smooth(.63,1.2,this.aspect),smooth(1.63,2.38,this.aspect))
       for(const o of ancestor.body.children)o.visible=o===path[j+1].body
     }
     dest.body.visible=true
