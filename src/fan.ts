@@ -1,7 +1,9 @@
 import * as T from 'three'
-import {group, batch, box, disc, lathe, orb, part, ring, tau, smooth} from './parts'
+import {group, batch, box, disc, lathe, part, ring, tau, smooth, pipe} from './parts'
 import {metal as M, finish} from './surfaces'
-import {study,envelope} from './model'
+import {bearing} from './bearing'
+import {motor} from './motor'
+import {study,envelope,attach} from './model'
 import {screw} from './fasteners'
 
 // Sweep a thin airfoil around the axis. The attack angle decreases at the tip.
@@ -76,47 +78,25 @@ function hubCap(){
   part(c,radialDisc,radial,0,0,.08)
   return batch(c)
 }
-const winding=finish(0xc9632b,.231,.82,.32)
-function stator() {
-  const g=group()
-  disc(g,M.resin,13.3,.65,0,0,-4.43,80)
-  ring(g,M.gold,12.83,.086,0,0,-4.08)
-  for (let i=0;i<9;i++){
-    const tooth=group(g)
-    tooth.rotation.z=i*tau/9
-    box(tooth,M.steel,6.4,2.43,4.86,8.97,0,0,.21)
-    const shoe=group(tooth)
-    shoe.rotation.z=tau/4-.26
-    lathe(shoe,M.smoke,[[11.51,-2.65],[12.86,-2.65],[13.08,-2.42],[13.08,2.42],
-      [12.86,2.65],[11.51,2.65],[11.51,-2.65]],0,0,0,12,.52)
-    for(const x of [6.65,11.63])box(tooth,M.soft,.67,4.16,6.62,x,0,0,.24)
-    for(let k=0;k<11;k++) {
-      const loop=ring(tooth,winding,2.39,.224,7.05+k*.41,0,0,22)
-      loop.rotation.y=Math.PI/2
-      loop.scale.set(1.35,.86,1)
-    }
-    box(tooth,M.solder,1.13,1.77,.46,10.64,3.03,-3.96,.11)
-    box(tooth,M.cream,1.01,.68,.38,9.8,-3.25,-3.91,.09)
+function rearLabel(g:T.Group){
+  const disk=group(g)
+  disk.rotation.y=Math.PI
+  ring(disk,M.graphite,14.367,.298,0,0,6.397,96)
+  disc(disk,M.obsidian,13.98,.184,0,0,6.644,96)
+  ring(disk,M.smoke,13.06,.064,0,0,6.734,96)
+  ring(disk,M.carbon,4.312,.239,0,0,6.807,96)
+  disc(disk,M.graphite,3.946,.337,0,0,6.833,72)
+  disc(disk,M.obsidian,3.216,.173,0,0,7.121,72)
+  for(let i=0;i<9;i++){
+    const theta=i*tau/9
+    disc(disk,M.carbon,1.17,.083,8.44*Math.sin(theta),8.44*Math.cos(theta),6.778,24)
+    disc(disk,M.soft,.97,.117,8.44*Math.sin(theta),8.44*Math.cos(theta),6.786,24)
   }
-  disc(g,M.graphite,6.32,6.28,0,0,-.4)
-  ring(g,M.steel,5.91,.29,0,0,2.68)
-  return batch(g)
+  for(let k=0;k<4;k++){
+    pipe(g,M.soft,[[11.61+k*.32,0,-6.97],[12.74+k*.38,2.42,-6.99],
+      [13.89+k*.29,5.9,-6.99],[17.027+k*.29,7.602,-6.68]],.164,24,8)
+  }
 }
-function bearing(){
-  const g=group()
-  for(const r of [2.62,5.05]) {
-    lathe(g,M.steel,[[r-.44,-1.28],[r+.31,-1.28],[r+.48,-1.06],[r+.48,1.12],[r+.31,1.22],[r-.37,1.22],
-      [r-.47,1.12],[r-.47,-1.15],[r-.44,-1.28]],0,0,0,64)
-  }
-  ring(g,M.gold,3.89,.28,0,0,-.31,64)
-  for(let k=0;k<12;k++){
-    const a=k*tau/12
-    orb(g,M.polish,.8,3.83*Math.cos(a),3.83*Math.sin(a),.37,20)
-  }
-  disc(g,M.obsidian,2.26,.19,0,0,-.92)
-  return batch(g)
-}
-
 export function fan(id:string){
   const node=study(id,'轴流风扇')
   const base=group(node.body)
@@ -128,22 +108,29 @@ export function fan(id:string){
     box(arm,M.graphite,6.04,6.76,1.14,16.54,0,-5.94,1)
     screw(arm,17.18,0,-5.29,.73,3.8)
   }
+  rearLabel(base)
   batch(base)
-  const stat=stator(),ball=bearing(),rotor=impeller(),cap=hubCap(),pin=group()
+  const side=id.endsWith('-r')?'-r':'-l'
+  const stat=attach(node,motor('motor'+side)),ball=attach(node,bearing('bearing'+side))
+  const rotor=impeller(),cap=hubCap(),pin=group()
+  node.branches[0].hitArea=[base]
+  node.branches[1].hitArea=[pin]
   disc(pin,M.polish,1.94,11.89,0,0,-.82)
   ring(pin,M.steel,1.90,.16,0,0,-5.64)
   disc(pin,M.smoke,2.49,.47,0,0,4.85)
   batch(pin)
-  node.body.add(rotor,stat,cap,ball,pin)
+  node.body.add(rotor,cap,pin)
   node.bounds=[envelope(rotor,[91,91,11],[0,0,.6],true),envelope(cap,[29.4,29.4,1],[0,0,0],true),
-    envelope(base,[39,39,5],[0,0,-8],true),envelope(stat,[27,27,8],[0,0,0],true)]
+    envelope(base,[39,39,5],[0,0,-8],true),envelope(stat,[27,27,8],[0,0,0],true),
+    envelope(ball,[11.1,11.1,2.8],[0,0,0],true),envelope(pin,[5,5,12],[0,0,0],true)]
   node.frame=(t,portrait)=>{
     const a=smooth(0,.84,t),b=smooth(.16,1,t)
     cap.position.z=6.03+a*66+b*41
     rotor.position.z=a*66
     rotor.rotation.z=(id==='fan-l'?.31:.17)+a*tau*.66
     pin.position.z=44*a-4*b
-    ball.position.z=3.72+19*a+2*b
+    ball.position.z=2.324+18.892*a+1.353*b
+    ball.visible=stat.visible=t>0
     stat.position.z=-7*b
     base.position.z=-33*b
     return {az:-27-40*a+59*portrait*a,el:20+10*a+36*portrait*a,

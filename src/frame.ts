@@ -166,10 +166,16 @@ export function shroud() {
     const r=circle(46.54,fanX)
     r.holes.push(circle(45.95,fanX))
     plate(g,M.obsidian,r,10.93,0,0,27.94,.075,60)
+    const mount=circle(17.168,fanX)
+    mount.holes.push(circle(13.137,fanX))
+    plate(g,M.graphite,mount,1.21,0,0,20.508,.161,42)
+    ring(g,M.smoke,16.347,.188,fanX,0,19.936,92)
     for(let i=0;i<3;i++){
       const g2=group(g,fanX,0,0)
       g2.rotation.z=i*tau/3+.4+(d<0?Math.PI:0)
-      box(g2,M.graphite,36.48,3.52,1.54,30.46,-.07,20.49,.49)
+      box(g2,M.graphite,33.62,3.52,1.54,31.96,-.07,20.49,.49)
+      disc(g2,M.smoke,2.715,.748,17.08,0,19.57,36)
+      disc(g2,M.obsidian,1.12,.908,17.08,0,19.556,28)
       box(g2,M.smoke,29.5,.29,.17,31,1.08,21.26,.059)
       box(g2,M.graphite,4,4,3,45.9,0,21.79,.46)
     }
@@ -188,7 +194,7 @@ export function shroud() {
     carrier.position.z=(47+34*portrait)*b
     
     frame.position.z=(-45-30*portrait)*b
-    return {az:-30-5*a+portrait*a*27,el:22+34*b,bank:-5-18*b+portrait*(48-31*b),fill:.83+.042*portrait}
+    return {az:-30-5*a+portrait*a*27,el:22+34*b,bank:-5-18*b+portrait*(48-31*b),fill:.839+.042*portrait,exposure:1.02+.237*b}
   }
   return node
 }
