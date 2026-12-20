@@ -2,7 +2,7 @@
 
 双击同目录的 [Strata.html](Strata.html) 即可离线观看。默认从显卡开始。用支持 WebGL 2 和硬件加速的现代浏览器打开，画面里没有菜单、图例和水印。
 
-[整机](Strata.html#computer/0) · [显卡](Strata.html#card/0) · [短片](Strata.html#film) · [巡游](Strata.html#tour) · [十六个机位](Wallpapers/Index.html) · [随身离线包](Strata-Offline.zip)
+[整机](Strata.html#computer/0) · [显卡](Strata.html#card/0) · [绕行一周](Strata.html#orbit) · [短片](Strata.html#film) · [巡游](Strata.html#tour) · [十六个机位](Wallpapers/Index.html) · [随身离线包](Strata-Offline.zip)
 
 只带作品走，可以复制 Strata.html。需要图集和按键说明时，解压 Strata-Offline.zip，保留里面的文件夹结构。4K 影片和壁纸原图单独存放。
 
@@ -21,6 +21,7 @@
 | 移动构图 | 右键、中键或 Alt 加拖动 | 双指横移 |
 | 围绕零件上的某一点转动 | 右键单击或 Alt 加单击 | 单指按住约半秒后松开 |
 | 开始或停下自动旋转 | T | 双指按住约 0.6 秒后放开 |
+| 从头放映显卡绕行 | Shift + T | 通过地址 `#orbit` 进入 |
 | 恢复原构图，保留拆解位置 | R | 双指轻点 |
 | 拆至终点，选中一个零件 | 点击，或 End 后点零件 | 轻点，等停下后再点零件 |
 | 自动拆装，途中暂停 | 空格 | 点击后拖动接管 |
@@ -38,11 +39,13 @@
 
 ## 放映
 
+按 T 让手上这件零件沿当前角度慢慢转。想看显卡一边转动一边拆开、合拢，按 Shift + T 或打开[绕行一周](Strata.html#orbit)。这段 30 秒的循环为横屏、竖屏和超宽屏分别安排了机位，可以从[四个瞬间](Wallpapers/Orbit.jpg)看一眼它经过的角度。
+
 按 Shift + A，跟着镜头从整机钻进显卡，直到看见晶体管，再回到原点。一次循环约 2 分 15 秒。按 A 可以从当前部件开始看完整巡游，经过所有分支，整圈约 17 分半。也可以直接打开[短片](Strata.html#film)或[完整巡游](Strata.html#tour)。
 
 放映中按 A 或空格可暂停，再按一次继续。放映、慢转和全屏观看时，停下的鼠标指针会自动隐去，移动鼠标就能重新看见。用鼠标或手指拖动就可以拿回镜头，即使正从一个尺度穿到下一个尺度也可以转动、调焦距、滚动前后看、按 P 保存。松手后按空格走完剩下的一段。刷新会恢复停下时的构图。
 
-影片文件 [Strata-4K60.mp4](Film/Strata-4K60.mp4) 可以在普通播放器里循环播放。3840 × 2160，60 帧每秒，共 8,077 帧。无音轨和字幕。需要拖动或变换视角时，打开上面的互动短片即可。
+[绕行一周](Film/Strata-Orbit-4K60.mp4)和[从整机到晶体管](Film/Strata-4K60.mp4)可以在普通播放器里循环播放。两部影片均为 3840 × 2160，每秒 60 帧，无音轨和字幕。绕行共 1,800 帧，整机短片共 8,077 帧。需要拖动或变换视角时，打开上面的互动短片即可。
 
 ## 壁纸
 
@@ -110,12 +113,18 @@ PIN=1 STEP=3 SIZE=248x138,142x251 node tools/reveal.mjs
 node tools/proof.mjs
 LONG=1 node tools/proof.mjs
 node tools/motion.mjs
+REEL=orbit STEP=.05 node tools/proof.mjs
+node tools/loop.mjs
 STEP=12 SIZE=240x135,120x220 node tools/orbits.mjs
 PASSAGES=1 STEP=15 POSES=.308,.51,.719 SIZE=228x132,126x249 node tools/orbits.mjs
 SAMPLES=10 MBIT=56 node tools/film.mjs
 FRAMES=8077 LOOP=1 node tools/film-check.mjs
+REEL=orbit SAMPLES=16 MBIT=54 SHUTTER=.39 node tools/film.mjs
+FRAMES=1800 LOOP=1 node tools/film-check.mjs Film/Strata-Orbit-4K60.mp4
 ```
 
 `npm run portable` 把构建好的单文件、图集和按键说明装进随身离线包，并解压核对内容。print-check 用图集和现场保存的 PNG 还原机位。handoff 在跨层移动中选中表面，旋转后核对该点的位置。sites 测试重复零件的定位和恢复。reveal 对比仅渲染目标与渲染全部模型的两组深度测试结果，检查镜头转过侧面时的遮挡。
 
-机位存放在 tools/stills.mjs。单独重出一张可用 `LAYOUT=Portrait node tools/wallpapers.mjs 11-Copper`，完成后重新运行图集生成与检查。影片输出使用 Chrome 的 WebCodecs 接口和 ffmpeg。每五秒写入一个片段，中断后在同一份渲染副本上以同样参数运行会从最后保存的位置继续。源文件、成片和图集都在本机生成。
+静帧机位存放在 tools/stills.mjs。放映路径在 src/score.ts 中。loop 逐帧计算显卡轮廓上各个点在屏幕上的运动，检查转弯和首尾衔接。
+
+单独重出一张可用 `LAYOUT=Portrait node tools/wallpapers.mjs 11-Copper`，完成后重新运行图集生成与检查。影片输出使用 Chrome 的 WebCodecs 接口和 ffmpeg。每五秒写入一个片段，中断后在同一份渲染副本上以同样参数运行会从最后保存的位置继续。源文件、成片和图集都在本机生成。

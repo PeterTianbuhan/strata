@@ -4,7 +4,7 @@ import {pathToFileURL} from 'node:url'
 import {mkdir,writeFile} from 'node:fs/promises'
 const browser=await launch()
 const fps=+(process.env.FPS||30)
-const long=!!process.env.LONG
+const long=process.env.REEL==='orbit'?'orbit':!!process.env.LONG
 const errors=[]
 try{
  const page=await browser.newPage({viewport:{width:320,height:180}})
@@ -13,7 +13,7 @@ try{
  await page.waitForSelector('canvas[data-ready=yes]')
  const data=await page.evaluate(({fps,long})=>{
   const {studio,feature,score,drawTime}=window
-  const reel=long?score:feature
+  const reel=long==='orbit'?window.revolution:long?score:feature
   const source=document.querySelector('canvas'),scratch=document.createElement('canvas')
   const width=scratch.width=source.width,height=scratch.height=source.height
   const ctx=scratch.getContext('2d',{willReadFrequently:true})
@@ -44,7 +44,7 @@ try{
   return items
  },{fps,long})
  await mkdir('output/proof',{recursive:true})
- await writeFile('output/proof/'+(long?'tour':'film')+'-motion.json',JSON.stringify(data))
+ await writeFile('output/proof/'+(long==='orbit'?'orbit':long?'tour':'film')+'-motion.json',JSON.stringify(data))
  console.log('frames',data.length,'errors',errors)
  for(const k of [1,3,4]){
   const list=[]

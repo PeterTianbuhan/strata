@@ -17,8 +17,9 @@ const [width,height]=(env.SIZE||'3840x2160').split('x').map(Number)
 const hevc=env.CODEC==='hevc'
 const format=hevc?'hevc':'h264'
 const start=+(env.START||0),shutter=Number(env.SHUTTER??.432)
-const film=env.OUTPUT||'Film/Strata-4K60.mp4'
-const tag=[sha,width,height,fps,samples,format,bitrate,start,env.LENGTH||'loop',shutter].join('-')
+const mode=env.REEL==='orbit'?'orbit':false
+const film=env.OUTPUT||(mode?'Film/Strata-Orbit-4K60.mp4':'Film/Strata-4K60.mp4')
+const tag=[sha,mode||'film',width,height,fps,samples,format,bitrate,start,env.LENGTH||'loop',shutter].join('-')
 const folder=resolve('output/reels/'+tag)
 await mkdir(folder,{recursive:true})
 await mkdir(dirname(film),{recursive:true})
@@ -33,16 +34,16 @@ try{
  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,351))})
  await page.goto(pathToFileURL(featureFile).href)
  await page.waitForSelector('canvas[data-ready=yes]')
- const length=await page.evaluate(({width,height,start})=>{
-  window.drawTime(start)
+ const length=await page.evaluate(({width,height,start,mode})=>{
+  window.drawTime(start,mode)
   window.studio.resize(width,height)
-  window.drawTime(start)
+  window.drawTime(start,mode)
   if(document.querySelector('canvas').width!==width)throw Error('Frame size mismatch')
-  return window.feature.length
- },{width,height,start})
+  return (mode?window.revolution:window.feature).length
+ },{width,height,start,mode})
  seconds=+(env.LENGTH||length)
  frames=Math.round(seconds*fps)
- const config={width,height,fps,bitrate,hevc,samples,start,frameTime:seconds/frames,shutter}
+ const config={width,height,fps,bitrate,hevc,samples,start,frameTime:seconds/frames,shutter,mode}
  console.log(JSON.stringify({tag,frames,seconds,film,config}))
  const chunk=Math.round(fps*5)
  let destination,count=0,received=0,bytes=0,previous=0
@@ -65,7 +66,7 @@ try{
    count=0
    try {
     await page.evaluate(async({cfg,first,size})=>{
-      const {width,height,fps,bitrate,hevc,samples,start,frameTime,shutter}=cfg
+      const {width,height,fps,bitrate,hevc,samples,start,frameTime,shutter,mode}=cfg
       const canvas=document.querySelector('canvas')
       const config={codec:hevc?'hvc1.1.6.L153.B0':'avc1.640034',width,height,bitrate,
         hardwareAcceleration:'prefer-hardware',framerate:fps,latencyMode:'realtime',bitrateMode:'variable'}
@@ -89,7 +90,7 @@ try{
         for(let i=0;i<size;i++){
           const f=first+i
           if(failure)throw Error(failure)
-          window.frameAt(start+frameTime*f,samples,shutter*frameTime)
+          window.frameAt(start+frameTime*f,samples,shutter*frameTime,mode)
           if(window.studio.renderer.getContext().isContextLost())throw Error('WebGL failed on frame '+f)
           const frame=new VideoFrame(canvas,{timestamp:Math.round(f*1e6/fps),duration:Math.round(1e6/fps),alpha:'discard'})
           encoder.encode(frame,{keyFrame:i%(fps*2)===0})

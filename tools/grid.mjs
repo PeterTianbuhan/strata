@@ -40,7 +40,7 @@ try{
         if(count>1)window.studio.expose(count,render)
         else render()
       }else{
-        if(id==='film'||id==='guide')window.drawTime(+t,id==='guide')
+        if(id==='film'||id==='guide'||id==='orbit')window.drawTime(+t,id==='orbit'?'orbit':id==='guide')
         else window.draw(+t,id,next)
         if(count>1)window.expose(count)
       }

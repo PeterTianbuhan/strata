@@ -7,6 +7,7 @@ import {pathToFileURL} from 'node:url'
 const dest='output/proof'
 await mkdir(dest,{recursive:true})
 const browser=await launch()
+const mode=process.env.REEL==='orbit'?'orbit':!!process.env.LONG
 const sizes=(process.env.SIZE||'384x216,173x361').split(',')
 let failures=0
 try{
@@ -18,7 +19,7 @@ try{
   await page.waitForSelector('canvas[data-ready=yes]')
   const summary=await page.evaluate(({step,full})=>{
    const {studio,drawTime}=window
-   const reel=full?window.score:window.feature
+   const reel=full==='orbit'?window.revolution:full?window.score:window.feature
    const canvas=studio.renderer.domElement,w=canvas.width,h=canvas.height
    const hasHalf=studio.target.texture.type===1016
    const source=hasHalf?new Uint16Array(w*h*4):new Uint8Array(w*h*4)
@@ -76,8 +77,8 @@ try{
      }
    }
    return {length:reel.length,clips,cuts,samples}
-  },{step:Number(process.env.STEP||1.3),full:!!process.env.LONG})
-  const prefix=(process.env.LONG?'tour':'film')+'-'+size
+  },{step:Number(process.env.STEP||1.3),full:mode})
+  const prefix=(mode==='orbit'?'orbit-film':mode?'tour':'film')+'-'+size
   await writeFile(dest+'/'+prefix+'.json',JSON.stringify(summary,null,1))
   const blank=summary.samples.filter(s=>s.cover<.01||s.peak<45)
   const small=summary.samples.filter(s=>s.cover<.05)

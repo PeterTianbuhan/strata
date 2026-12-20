@@ -14,12 +14,15 @@ export class Orbit {
   q=new T.Quaternion()
   zoom=1
   pan=new T.Vector2()
+  // An optional sub-frame correction from a moving camera, measured in
+  // local object coordinates. The last component adjusts dolly distance.
+  trim=new T.Vector4(0,0,0,0)
   // Two points can contribute during a smooth hand-off. Keep their weights
   // if a drag interrupts the move halfway through.
   anchors=new Map<Anchor,number>()
   clone(){return new Orbit().copy(this)}
   copy(o:Orbit){
-    this.q.copy(o.q);this.zoom=o.zoom;this.pan.copy(o.pan)
+    this.q.copy(o.q);this.zoom=o.zoom;this.pan.copy(o.pan);this.trim.copy(o.trim)
     if(this.anchors.size||o.anchors.size)this.anchors=new Map(o.anchors)
     return this
   }
@@ -34,7 +37,8 @@ export class Orbit {
     this.q.slerp(o.q,t)
     this.zoom=T.MathUtils.lerp(this.zoom,o.zoom,t)
     this.pan.lerp(o.pan,t)
-    let distance=0
+    this.trim.lerp(o.trim,t)
+    let distance=Math.abs(this.trim.x-o.trim.x)+Math.abs(this.trim.y-o.trim.y)+Math.abs(this.trim.z-o.trim.z)+Math.abs(this.trim.w-o.trim.w)
     if(this.anchors.size||o.anchors.size){
       for(const a of o.anchors.keys())if(!this.anchors.has(a))this.anchors.set(a,0)
       for(const [a,f] of this.anchors){
@@ -51,7 +55,7 @@ export class Orbit {
     }
     return true
   }
-  get custom(){return this.anchors.size>0||Math.abs(this.q.w)<.99999998||this.zoom!==1||this.pan.lengthSq()>.00000001}
+  get custom(){return this.anchors.size>0||Math.abs(this.q.w)<.99999998||this.zoom!==1||this.pan.lengthSq()>.00000001||this.trim.lengthSq()>1e-11}
   url(){
     if(!this.custom)return ''
     const rounded=(n:number)=>Math.round(n*100000)/100000
@@ -60,6 +64,7 @@ export class Orbit {
     const sign=rounded(this.q.w)<0?-1:1
     const vals=[...this.q.toArray().map(v=>v*sign),this.zoom,this.pan.x,this.pan.y]
     let str='/'+vals.map(rounded).join(',')
+    if(this.trim.lengthSq()>1e-11)str+=','+this.trim.toArray().map(n=>Math.round(n*1e7)/1e7).join(',')
     for(const [a,f] of this.anchors){
       const coords=a.local.toArray().map(n=>Math.round(n*1e7)/1e7)
       const path=a.path.join('.')+(a.release==null?'':'~'+rounded(a.release))
@@ -72,10 +77,11 @@ export class Orbit {
     if(!str)return o
     const [angles,...anchors]=str.split('!')
     const nums=angles.split(',').map(Number)
-    if(nums?.length===7&&nums.every(n=>Number.isFinite(n)&&Math.abs(n)<=6)){
+    if((nums.length===7||nums.length===11)&&nums.every(n=>Number.isFinite(n)&&Math.abs(n)<=6)){
       o.q.fromArray(nums).normalize()
       o.zoom=T.MathUtils.clamp(nums[4],.65,4)
       o.pan.set(nums[5],nums[6]).clampScalar(-.83,.83)
+      if(nums.length===11)o.trim.fromArray(nums,7).clampScalar(-.15,.15)
       let available=1
       for(const encoded of anchors.slice(0,8)){
         const [route,...parts]=encoded.split(',')
@@ -164,6 +170,11 @@ export function compose(node:Study,progress:number,aspect:number,orbit=new Orbit
     }
   }
   const focus=center.applyQuaternion(rotation)
+  if(orbit.trim.lengthSq()){
+    const {x,y,z,w}=orbit.trim
+    focus.addScaledVector(new T.Vector3(x,y,z).applyQuaternion(node.body.getWorldQuaternion(new T.Quaternion())),span)
+    span*=1+w
+  }
   rotation.multiply(orbit.q)
   if(node.clearance){
     const local=node.body.getWorldQuaternion(new T.Quaternion()).invert().multiply(rotation)

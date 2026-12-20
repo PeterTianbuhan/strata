@@ -1,5 +1,6 @@
-import {Euler} from 'three'
-import {Orbit} from './camera'
+import {Euler,Vector3} from 'three'
+import {compose,Orbit} from './camera'
+import {cardOutline} from './card'
 import {clamp,smooth} from './parts'
 import type {Study} from './model'
 import type {Director} from './director'
@@ -148,6 +149,108 @@ export class Score {
       else hi=t
     }
     return clip.at+clip.duration*lo
+  }
+}
+
+// One continuous turn with periodic camera velocity. During the two side
+// views, keep the layers horizontal on a wide display and stack them on a
+// narrow one. Interpolate the angles before constructing the quaternion.
+export class Revolution {
+  readonly length=30
+  readonly clips
+  private card:Study
+  private aspect:()=>number
+  private horizontal:number[][]
+  private vertical:number[][]
+  private panorama:number[][]
+  constructor(card:Study,aspect:()=>number){
+    this.card=card
+    this.aspect=aspect
+    this.clips=[{at:0,duration:this.length,node:card}]
+    const loop=(poses:Key[])=>{
+      const knots=poses.map(normalize)
+      const shift=(key:number[],a:number)=>key.map((v,i)=>i===1?v+a:v)
+      return [shift(knots.at(-1)!,-360),...knots,shift(knots[0],360),shift(knots[1],360)]
+    }
+    this.horizontal=loop([
+      [0,-5,0,-3,1.045],[.021,10,6,1,1.043],[.119,30,12,4,1.045],[.259,49,12,2,1.05],
+      [.391,67,8,0,1.08],[.459,86,-1,5,1.093],[.518,108,-8,18,1.134],[.573,122,-11,31,1.218],
+      [.619,138,-17,26,1.17],[.69,164,-22,5,1.136],[.736,186,-22,-6,1.112],[.76,204,-27,-11,1.096],
+      [.779,228,-22,-25,1.073],[.764,249,-14,-41,1.096],[.723,267,-7,-56,1.106],[.731,286,-1,-63,1.093],
+      [.81,303,2,-63,1.106],[.871,316,-4,-55,1.126],[.924,327,-11,-34,1.113],[.98,340,-11,-15,1.053],
+      [.909,352,-4,-2,1.033],[.66,352,2,4,1.045],[.353,345,4,4,1.061],[.101,341,2,1,1.053],
+      [.017,346,1,-2,1.045]
+    ])
+    this.vertical=loop([
+      [0,-6,0,-9,1.026],[.031,8,3,-15,1.045],[.088,25,8,-26,1.069],[.178,43,10,-28,1.084],
+      [.246,61,9,-18,1.077],[.297,80,3,-10,1.084],[.361,98,-4,-23,1.078],[.418,121,-9,-45,1.076],
+      [.487,143,-17,-51,1.062],[.613,164,-22,-37,1.039],[.736,185,-21,-17,1.03],[.739,202,-15,1,1.039],
+      [.656,224,-7,17,1.05],[.581,242,-4,32,1.065],[.504,260,-3,43,1.09],[.462,277,-1,43,1.091],
+      [.512,291,4,35,1.078],[.605,306,9,27,1.06],[.782,321,6,18,1.05],[.905,335,3,9,1.044],
+      [.822,346,0,1,1.044],[.637,349,2,-9,1.05],[.463,345,9,-26,1.08],[.272,340,5,-27,1.047],
+      [.097,344,3,-15,1.023]
+    ])
+    this.panorama=loop([
+      [0,-5,2,-5,1.06],[.017,10,4,-1,1.053],[.074,30,6,2,1.04],[.156,49,9,2,1.042],
+      [.246,67,9,4,1.058],[.319,86,4,5,1.069],[.403,108,-3,7,1.081],[.483,122,-9,9,1.074],
+      [.54,138,-14,10,1.06],[.64,164,-19,8,1.031],[.71,186,-22,6,1.028],[.759,204,-28,3,1.024],
+      [.747,228,-25,-4,1.047],[.659,249,-17,-6,1.062],[.521,267,-9,-8,1.071],[.421,286,-2,-9,1.054],
+      [.348,303,3,-11,1.047],[.388,316,5,-10,1.058],[.57,327,7,-7,1.061],[.808,340,6,-3,1.04],
+      [.927,352,3,-2,1.031],[.73,352,2,-5,1.03],[.45,345,1,-8,1.068],[.209,341,6,-9,1.066],
+      [.048,346,4,-7,1.056]
+    ])
+  }
+  private pose(seconds:number,aspect:number){
+    const u=seconds/this.length
+    const t=(1+(u-Math.floor(u))*(this.horizontal.length-3))/(this.horizontal.length-1)
+    const portrait=1-smooth(.63,1.23,aspect),wide=smooth(1.78,2.28,aspect)
+    const pose=atKeys(this.horizontal,t)
+    if(portrait||wide){
+      const alt=atKeys(wide?this.panorama:this.vertical,t)
+      for(let i=0;i<pose.length;i++)pose[i]+=(alt[i]-pose[i])*(wide||portrait)
+    }
+    const room=smooth(1.41,1.75,aspect)*(1-smooth(1.8,2.07,aspect))
+    pose[4]=Math.min(pose[4],1.05+.18*room)
+    return {node:this.card,progress:clamp(pose[0]),orbit:orbitOf(pose)}
+  }
+  private outline=cardOutline()
+  private lastAspect=0
+  private track=new Map<number,{focus:Vector3,lens:number,distance:number}>()
+  sample(seconds:number):State{
+    const aspect=this.aspect()
+    if(this.lastAspect!==aspect){
+      this.lastAspect=aspect
+      this.track.clear()
+    }
+    const shot=this.pose(seconds,aspect)
+    const measure=({progress,orbit}:State)=>compose(this.outline,progress,aspect,orbit)
+    const view=measure(shot)
+    // At a change of supporting corner an exact fit can cause a sudden
+    // zoom. Average the path in camera space on both sides of the current
+    // instant. The cache is periodic, bounded, and independent of playback.
+    const rate=14,x=seconds*rate,n=this.length*rate
+    const center=new Vector3()
+    let lens=0,distance=0,total=0
+    for(let k=Math.round(x)-9;k<=Math.round(x)+9;k++){
+      const tick=((k%n)+n)%n
+      let point=this.track.get(tick)
+      if(!point){
+        const m=measure(this.pose(tick/rate,aspect))
+        point={focus:m.focus,lens:Math.log(m.zoom),distance:Math.log(m.span)}
+        this.track.set(tick,point)
+      }
+      const w=Math.exp(-.5*((k-x)/2.04)**2)
+      lens+=w*point.lens
+      distance+=w*point.distance
+      center.addScaledVector(point.focus,w)
+      total+=w
+    }
+    // Blend the physical distance and the focal length separately. A
+    // zoom alone cannot stabilize the different depths in an exploded view.
+    const offset=center.divideScalar(total).sub(view.focus).divideScalar(view.span)
+    shot.orbit.trim.set(offset.x,offset.y,offset.z,Math.exp(distance/total)/view.span-1)
+    shot.orbit.zoom=Math.exp(lens/total)
+    return shot
   }
 }
 export function project(director:Director,state:State){

@@ -1,6 +1,6 @@
 import {Euler,Quaternion,Vector3} from 'three'
 import {Orbit} from './camera'
-import {Score,project,type State} from './score'
+import {Revolution,Score,project,type State} from './score'
 import {gestures} from './gestures'
 import {printView,printWithView} from './print'
 import {Director} from './director'
@@ -21,7 +21,10 @@ type Move=NonNullable<State['passage']>&{held:boolean,edit?:{from:Orbit,to:Orbit
 let cross:Move|null=null
 const score=new Score(director.root,true)
 const feature=new Score(director.root)
-let screening:{reel:Score,clock:number,lead:number,playing:boolean,from:State}|null=null
+const revolution=new Revolution(director.catalog.get('card')!,()=>director.aspect)
+type Reel=Score|Revolution
+const reels:Record<string,Reel>={film:feature,tour:score,orbit:revolution}
+let screening:{reel:Reel,clock:number,lead:number,playing:boolean,from:State}|null=null
 let glide:{from:number,to:number,step:number}|null=null
 let exporting=false
 let spin:{origin:Orbit,seconds:number}|null=null
@@ -108,14 +111,14 @@ function adopt(state:State){
   cross=state.passage?{...state.passage,held:true}:null
   glide=null;turning=false
 }
-function play(featureFromStart=false){
+function play(start?:Reel){
   if(spin)takeOver()
-  if(featureFromStart){
+  if(start){
     director.restoreSites()
-    const from=feature.sample(0)
+    const from=start.sample(0)
     viewpoints.clear()
     adopt(from)
-    screening={clock:0,reel:feature,lead:1,playing:true,from}
+    screening={clock:0,reel:start,lead:1,playing:true,from}
   }else if(screening){
     screening.playing=!screening.playing
   }else{
@@ -206,6 +209,7 @@ function resize(){
   const oldAspect=studio.camera.aspect
   studio.resize(Math.round(innerWidth*density),Math.round(innerHeight*density))
   if(Math.abs(oldAspect-studio.camera.aspect)>.001)director.select(director.current)
+  if(screening?.playing&&screening.reel===revolution)adopt(revolution.sample(screening.clock))
   stillFrame()
   refine()
 }
@@ -213,7 +217,8 @@ function fromURL(){
   const [route,sites]=location.hash.slice(1).split('?')
   const [path,pos,angle,arrival,sign]=route.split('/')
   const [id,next]=path.split('~')
-  director.restoreSites(id==='film'||id==='tour'?'':sites)
+  const reel=Object.hasOwn(reels,id)?reels[id]:null
+  director.restoreSites(reel?'':sites)
   cross=glide=spin=screening=null
   if(raf)cancelAnimationFrame(raf)
   raf=hover=0
@@ -228,12 +233,11 @@ function fromURL(){
     cross={branch,step:p,from:orbit.clone(),to:Orbit.fromUrl(arrival),sign:sign==='-1'?-1:1,held:true}
     p=target=1;orbit.copy(new Orbit());aim.copy(orbit)
   }
-  if(id==='film'||id==='tour'){
-    const reel=id==='film'?feature:score
+  if(reel){
     const from=reel.sample(0)
     adopt(from)
-    resize()
     screening={clock:0,reel,lead:1,playing:true,from}
+    resize()
     revealPointer()
     wake();return
   }
@@ -414,7 +418,7 @@ addEventListener('keydown',e=>{
   if(e.ctrlKey||e.metaKey||e.altKey)return
   const key=e.key.toLowerCase()
   if(key==='a'||(screening&&e.code==='Space')){
-    if(!e.repeat)play(key==='a'&&e.shiftKey)
+    if(!e.repeat)play(key==='a'&&e.shiftKey?feature:undefined)
     e.preventDefault();return
   }
   if(screening&&key!=='p'&&key!=='f'){
@@ -422,7 +426,7 @@ addEventListener('keydown',e=>{
     if(key==='escape'){e.preventDefault();return}
   }
   if(key==='t'){
-    if(!e.repeat)turntable()
+    if(!e.repeat){if(e.shiftKey)play(revolution);else turntable()}
     e.preventDefault();return
   }
   if(spin&&key!=='p'&&key!=='f'){
@@ -464,20 +468,20 @@ fromURL()
 
 // Deterministic access for contact sheets in the local development build only.
 let inspection=stillFrame
-if(import.meta.env.DEV||import.meta.env.MODE==='capture')Object.assign(window,{studio,director,feature,score,printWithView,
-  frameAt:(time:number,n:number,shutter:number,long=false)=>{
-    const reel=long?score:feature
+if(import.meta.env.DEV||import.meta.env.MODE==='capture')Object.assign(window,{studio,director,feature,score,revolution,printWithView,
+  frameAt:(time:number,n:number,shutter:number,long:boolean|'orbit'=false)=>{
+    const reel=long==='orbit'?revolution:long?score:feature
     for(let i=0;i<n;i++){
       const phase=((i+.5)/n-.5)*shutter
       const state=reel.sample(time+phase)
       studio.sample(i,()=>project(director,state))
     }
   },
-  drawTime:(time:number,long=false)=>{
+  drawTime:(time:number,long:boolean|'orbit'=false)=>{
     if(raf)cancelAnimationFrame(raf)
     raf=0
     glide=cross=spin=screening=null
-    const reel=long?score:feature
+    const reel=long==='orbit'?revolution:long?score:feature
     const state=reel.sample(time)
     cancelPolish()
     director.spotGain=hover=0
