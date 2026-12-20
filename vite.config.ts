@@ -7,7 +7,7 @@ export default defineConfig({
   build:{
     target:'es2022',
     modulePreload:false,
-    chunkSizeWarningLimit:800,
+    chunkSizeWarningLimit:1024,
     rollupOptions:{output:{inlineDynamicImports:true}}
   }
 })

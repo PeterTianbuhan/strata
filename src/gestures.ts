@@ -9,7 +9,7 @@ interface Actions {
   busy:()=>boolean
   wake:()=>void
   pause:()=>void
-  takeOver:()=>boolean
+  takeOver:(catchMove?:boolean)=>boolean
   turntable:()=>void
   darken:()=>void
   scrub:(p:number)=>void
@@ -150,10 +150,11 @@ export function gestures(canvas:HTMLCanvasElement,api:Actions){
   },{passive:false})
   canvas.addEventListener('contextmenu',e=>e.preventDefault())
   canvas.addEventListener('pointerdown',e=>{
-    if(api.busy()||pointers.size>=2||e.button>2)return
+    if(pointers.size>=2||e.button>2)return
     api.darken()
     cancelAnimationFrame(pointing);pointing=0
-    const stopped=api.takeOver()
+    // Pressing the subject catches even the short move between scales.
+    const stopped=api.takeOver(true)
     canvas.setPointerCapture(e.pointerId)
     pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,originY:e.clientY,
       kind:e.shiftKey?'scrub':e.ctrlKey?'roll':e.button!==0||e.altKey?'slide':'orbit',progress:api.progress(),moved:stopped})

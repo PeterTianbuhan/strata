@@ -140,7 +140,9 @@ export class Director {
       return
     }
     const gap=smooth(2.7,15,a.span/b.span)
-    const delta=smooth(.03+.071*gap,1,t)**(1.52+.39*gap)
+    const push=smooth(.084,.547,t)*(1-smooth(.551,.94,t))
+    v.span*=1-(.144+.127*gap)*push
+    const delta=smooth(.03+.071*gap,1,t)**(1.84+.68*gap)
     const undo=new Map<T.Object3D,T.Vector3>()
     for(const o of parent.body.children){
       if(o===branch.body)continue

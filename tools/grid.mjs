@@ -23,7 +23,8 @@ try{
     for(const [i,spec] of poses.entries()){
       const [route,t='0']=spec.split(':')
       const [id,next]=route.split('~')
-      window.draw(+t,id,next)
+      if(id==='film'||id==='guide')window.drawTime(+t,id==='guide')
+      else window.draw(+t,id,next)
       if(count>1)window.expose(count)
       ctx.drawImage(source,(i%n)*(width+2),Math.floor(i/n)*(height+2),width,height)
     }
