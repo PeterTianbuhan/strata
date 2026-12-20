@@ -28,7 +28,7 @@
 | 从当前位置开始巡游、暂停或继续 | A | 轻点接管 |
 | 从头放映短片 | Shift + A | 通过地址 `#film` 进入 |
 | 装回，回上一层 | Esc 或退格。在起点再按一次 | 双指下滑。在起点再向下滑一次 |
-| 全屏 | F | 取决于浏览器 |
+| 全屏 | F，受浏览器限制时切换指针自动隐藏 | 取决于浏览器 |
 | 保存当前画面 | P | 有键盘时可用 |
 
 想贴着风扇观察，可以先右键点一下轴心，再转动或拆开显卡。镜头会跟随选中的位置。卷芯、弯曲的线缆和贴片胶膜展开时，也能跟随表面的一点。转到背面时，前面的部件可能会挡住它。右键单击空白处会退回原倍率并保留转角，R 会恢复整幅构图。穿过两个层级时也能随时按住画面，选择旋转中心。点中即将进入的零件，镜头会跟着这个点进入下一层。如果点中旁边经过的东西，继续往前时，镜头会慢慢转回原来的目标。此处按 R 会一起恢复两端的取景。
@@ -43,7 +43,7 @@
 
 按 Shift + A，跟着镜头从整机钻进显卡，直到看见晶体管，再回到原点。一次循环约 2 分 15 秒。按 A 可以从当前部件开始看完整巡游，经过所有分支，整圈约 17 分半。也可以直接打开[短片](Strata.html#film)或[完整巡游](Strata.html#tour)。
 
-放映中按 A 或空格可暂停，再按一次继续。放映、慢转和全屏观看时，停下的鼠标指针会自动隐去，移动鼠标就能重新看见。用鼠标或手指拖动就可以拿回镜头，即使正从一个尺度穿到下一个尺度也可以转动、调焦距、滚动前后看、按 P 保存。松手后按空格走完剩下的一段。刷新会恢复停下时的构图。
+放映中按 A 或空格可暂停，再按一次继续。放映、慢转和全屏观看时，停下的鼠标指针会自动隐去，移动鼠标就能重新看见。浏览器不允许本地文件全屏时，按 F 也能让静止的指针隐去，再按一次恢复。用鼠标或手指拖动就可以拿回镜头，即使正从一个尺度穿到下一个尺度也可以转动、调焦距、滚动前后看、按 P 保存。松手后按空格走完剩下的一段。刷新会恢复停下时的构图。
 
 [绕行一周](Film/Strata-Orbit-4K60.mp4)和[从整机到晶体管](Film/Strata-4K60.mp4)可以在普通播放器里循环播放。两部影片均为 3840 × 2160，每秒 60 帧，无音轨和字幕。绕行共 1,800 帧，整机短片共 8,077 帧。需要拖动或变换视角时，打开上面的互动短片即可。
 
@@ -91,6 +91,7 @@ node tools/anchor.mjs
 node tools/touch.mjs
 node tools/cinema.mjs
 node tools/save.mjs
+node tools/display.mjs
 SIZE=1280x800,390x844,1680x720 node tools/forest.mjs
 SIZE=416x260,222x444,650x280 node tools/seams.mjs
 STEP=12 node tools/visibility.mjs
@@ -121,7 +122,7 @@ REEL=orbit STEP=.05 node tools/proof.mjs
 node tools/loop.mjs
 LIGHT=1 STEP=12 SIZE=240x135,120x220 node tools/orbits.mjs
 PASSAGES=1 STEP=15 POSES=.308,.51,.719 SIZE=228x132,126x249 node tools/orbits.mjs
-SAMPLES=16 MBIT=56 node tools/film.mjs
+SAMPLES=16 MBIT=50 DETAIL_MBIT=76 node tools/film.mjs
 FRAMES=8077 LOOP=1 node tools/film-check.mjs
 REEL=orbit SAMPLES=16 MBIT=54 SHUTTER=.39 node tools/film.mjs
 FRAMES=1800 LOOP=1 node tools/film-check.mjs Film/Strata-Orbit-4K60.mp4
@@ -133,4 +134,4 @@ visibility 从模型里找出遮挡部件的显示时刻，在各个方向比较
 
 静帧机位存放在 tools/stills.mjs。放映路径在 src/score.ts 中。loop 逐帧计算显卡轮廓上各个点在屏幕上的运动，检查转弯和首尾衔接。
 
-单独重出一张可用 `LAYOUT=Portrait node tools/wallpapers.mjs 11-Copper`，完成后重新运行图集生成与检查。影片输出使用 Chrome 的 WebCodecs 接口和 ffmpeg。每五秒写入一个片段，中断后在同一份渲染副本上以同样参数运行会从最后保存的位置继续。源文件、成片和图集都在本机生成。
+单独重出一张可用 `LAYOUT=Portrait node tools/wallpapers.mjs 11-Copper`，完成后重新运行图集生成与检查。影片输出使用 Chrome 的 WebCodecs 接口和 ffmpeg。整机短片走到密集的芯片纹理时，编码器会用 `DETAIL_MBIT` 指定的码率。每五秒写入一个片段，中断后在同一份渲染副本上以同样参数运行会从最后保存的位置继续。源文件、成片和图集都在本机生成。

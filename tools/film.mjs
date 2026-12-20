@@ -13,13 +13,15 @@ const env=process.env
 const featureFile=resolve(env.CAPTURE||'output/capture/index.html')
 const sha=createHash('sha256').update(await readFile(featureFile)).digest('hex').slice(0,12)
 const fps=+(env.FPS||60),samples=+(env.SAMPLES||8),bitrate=+(env.MBIT||52)*1e6
+const detailRate=env.DETAIL_MBIT?Number(env.DETAIL_MBIT)*1e6:bitrate
 const [width,height]=(env.SIZE||'3840x2160').split('x').map(Number)
 const hevc=env.CODEC==='hevc'
 const format=hevc?'hevc':'h264'
 const start=+(env.START||0),shutter=Number(env.SHUTTER??.432)
 const mode=env.REEL==='orbit'?'orbit':false
 const film=env.OUTPUT||(mode?'Film/Strata-Orbit-4K60.mp4':'Film/Strata-4K60.mp4')
-const tag=[sha,mode||'film',width,height,fps,samples,format,bitrate,start,env.LENGTH||'loop',shutter].join('-')
+const rates=detailRate===bitrate?bitrate:bitrate+'_'+detailRate
+const tag=[sha,mode||'film',width,height,fps,samples,format,rates,start,env.LENGTH||'loop',shutter].join('-')
 const folder=resolve('output/reels/'+tag)
 await mkdir(folder,{recursive:true})
 await mkdir(dirname(film),{recursive:true})
@@ -43,7 +45,7 @@ try{
  },{width,height,start,mode})
  seconds=+(env.LENGTH||length)
  frames=Math.round(seconds*fps)
- const config={width,height,fps,bitrate,hevc,samples,start,frameTime:seconds/frames,shutter,mode}
+ const config={width,height,fps,bitrate,detailRate,hevc,samples,start,frameTime:seconds/frames,shutter,mode}
  console.log(JSON.stringify({tag,frames,seconds,film,config}))
  const chunk=Math.round(fps*5)
  let destination,count=0,received=0,bytes=0,previous=0
@@ -66,7 +68,12 @@ try{
    count=0
    try {
     await page.evaluate(async({cfg,first,size})=>{
-      const {width,height,fps,bitrate,hevc,samples,start,frameTime,shutter,mode}=cfg
+      const {width,height,fps,hevc,samples,start,frameTime,shutter,mode}=cfg
+      // The regular lines on the die are the hardest part to encode.
+      // Spend bits here instead of on the still dark area around the case.
+      const mid=window.feature.sample(start+frameTime*(first+size*.5))
+      const target=mid.passage?.branch.id??mid.node.id
+      const bitrate=!mode&&['die','metal','fin'].includes(target)?cfg.detailRate:cfg.bitrate
       const canvas=document.querySelector('canvas')
       const config={codec:hevc?'hvc1.1.6.L153.B0':'avc1.640034',width,height,bitrate,
         hardwareAcceleration:'prefer-hardware',framerate:fps,latencyMode:'realtime',bitrateMode:'variable'}

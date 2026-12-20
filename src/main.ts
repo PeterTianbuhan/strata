@@ -31,18 +31,45 @@ let spin:{origin:Orbit,seconds:number}|null=null
 const spinAxis=new Vector3(0,1,.185).normalize()
 const arc=new Quaternion()
 // The cursor should not remain in the middle of an unattended screening.
-let idle=0
+let idle=0,quietWindow=false
+const hidesCursor=()=>quietWindow||!!screening?.playing||!!spin||!!document.fullscreenElement
 function revealPointer(){
   canvas.classList.remove('quiet')
   clearTimeout(idle)
-  if(!screening?.playing&&!spin&&!document.fullscreenElement)return
+  if(!hidesCursor())return
   idle=window.setTimeout(()=>{
-    if((screening?.playing||spin||document.fullscreenElement)&&!input.pressed())canvas.classList.add('quiet')
+    if(hidesCursor()&&!input.pressed())canvas.classList.add('quiet')
   },1500)
 }
 for(const action of ['pointerdown','pointerup','pointermove','wheel'])
   canvas.addEventListener(action,revealPointer,{passive:true})
-document.addEventListener('fullscreenchange',revealPointer)
+document.addEventListener('fullscreenchange',()=>{
+  quietWindow=false
+  revealPointer()
+})
+async function toggleFullscreen(){
+  // A browser may expose the API but reject the local file at request time.
+  // Keep a clean viewing window in that case. Another F reveals the cursor.
+  if(quietWindow){
+    quietWindow=false
+    revealPointer()
+    return
+  }
+  try{
+    if(document.fullscreenElement){
+      await document.exitFullscreen()
+      return
+    }
+    if(document.fullscreenEnabled&&document.documentElement.requestFullscreen){
+      await document.documentElement.requestFullscreen()
+      return
+    }
+  }catch{
+    if(document.fullscreenElement)return
+  }
+  quietWindow=true
+  revealPointer()
+}
 function turntable(){
   if(spin){takeOver();return}
   takeOver(true)
@@ -455,10 +482,8 @@ addEventListener('keydown',e=>{
   else if(e.key==='+'||e.key==='=')input.zoom(1.18)
   else if(e.key==='-'||e.key==='_')input.zoom(1/1.18)
   else if(e.key.toLowerCase()==='p'&&!e.repeat)void save()
-  else if(e.key.toLowerCase()==='f'&&!e.repeat){
-    if(document.fullscreenElement)void document.exitFullscreen()
-    else void document.documentElement.requestFullscreen?.()
-  }else if(e.key.match(/^[1-9]$/)&&p===1){
+  else if(key==='f'&&!e.repeat)void toggleFullscreen()
+  else if(e.key.match(/^[1-9]$/)&&p===1){
     const child=director.current.branches[Number(e.key)-1]
     if(child)enter(child)
   }else return
