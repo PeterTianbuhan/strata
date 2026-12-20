@@ -20,7 +20,7 @@ function interpolate(a:View,b:View,t:number):View {
     span, zoom:lerp(a.zoom,b.zoom,t),pan:a.pan.clone().lerp(b.pan,t),
     focus:a.focus.clone().lerp(b.focus,travel),rotation:a.rotation.clone().slerp(b.rotation,turn),
     tint:a.tint.clone().lerp(b.tint,t),exposure:lerp(a.exposure,b.exposure,t),
-    opening:lerp(a.opening,b.opening,t)
+    rack:lerp(a.rack,b.rack,t),bounce:lerp(a.bounce,b.bounce,t),diffuse:lerp(a.diffuse,b.diffuse,t),opening:lerp(a.opening,b.opening,t)
   }
 }
 
@@ -70,7 +70,7 @@ export class Director {
     this.spotGain=0
   }
   get aspect(){return this.studio.camera.aspect}
-  paint(view:View,rack=0) {
+  paint(view:View,rack=view.rack) {
     this.view=view
     const {camera:cam,quad}=this.studio
     cam.near=view.span*.4;cam.far=view.span*8
@@ -84,7 +84,9 @@ export class Director {
     projection.elements[9]=view.pan.y*2
     cam.projectionMatrixInverse.copy(projection).invert()
     quad.material.uniforms.rack.value=rack
+    quad.material.uniforms.diffusion.value=view.diffuse
     quad.material.uniforms.exposure.value=view.exposure
+    quad.material.uniforms.bounce.value=view.bounce
     quad.material.uniforms.tint.value=view.tint
     this.spot.intensity=this.spotGain*view.span*view.span*.038
     this.studio.render(view.focus,view.span,view.opening)
@@ -156,14 +158,25 @@ export class Director {
     this.ray.setFromCamera(new T.Vector2(2*x/innerWidth-1,1-2*y/innerHeight),cam)
     // Raycaster itself also visits hidden meshes. Skip sealed subassemblies,
     // such as an entire micrograph under a die or the wick inside a tube.
-    const visible:T.Object3D[]=[]
+    const visible:{near:number,mesh:T.Mesh}[]=[]
+    const bounds=new T.Box3(),point=new T.Vector3()
+    const {ray}=this.ray
     this.current.body.traverseVisible(o=>{
       if(!(o instanceof T.Mesh))return
-      // A sphere alone rejects few rays on a thin circuit or fin array.
-      if(o.geometry.boundingBox===null)o.geometry.computeBoundingBox()
-      visible.push(o)
+      const shape=o instanceof T.InstancedMesh?o:o.geometry as T.BufferGeometry
+      if(shape.boundingBox===null)shape.computeBoundingBox()
+      bounds.copy(shape.boundingBox!).applyMatrix4(o.matrixWorld)
+      if(bounds.containsPoint(ray.origin))visible.push({near:0,mesh:o})
+      else if(ray.intersectBox(bounds,point))visible.push({near:point.distanceTo(ray.origin),mesh:o})
     })
-    const hits=this.ray.intersectObjects(visible,false)
+    // Visit the frontmost boxes first. A closed side panel can rule out
+    // thousands of individual contacts, even on the fully populated machine.
+    visible.sort((a,b)=>a.near-b.near)
+    const hits:T.Intersection[]=[]
+    for(const {mesh,near} of visible){
+      if(hits.length&&near>hits[0].distance+.000001)break
+      this.ray.intersectObject(mesh,false,hits)
+    }
     for(const h of hits) {
       let o=h.object
       if(!o.visible)continue

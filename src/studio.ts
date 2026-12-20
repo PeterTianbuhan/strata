@@ -61,7 +61,7 @@ uniform sampler2D image;
 uniform sampler2D zbuf;
 uniform vec2 resolution;
 uniform float nearZ, farZ, span;
-uniform float exposure, opening, weight, phaseSeed, rack;
+uniform float exposure, opening, weight, phaseSeed, rack, diffusion, bounce;
 uniform vec3 tint;
 #include <tonemapping_pars_fragment>
 float hash(vec2 p){
@@ -141,8 +141,13 @@ void main(){
     float wall=p.x*.61+p.y*.89;
     float sheet=mix(.18,1.12,smoothstep(-.26,.041,abs(wall)-.164));
     sheet*=1.09-.263*smoothstep(.23,.67,length(p));
+    float silk=.445+.394*smoothstep(-.39,.26,p.y+.16*p.x)+.286*exp(-pow(abs(.94*p.x+.63*p.y+.34)*3.47,2.))+.33*exp(-pow(abs(.844*p.x+.427*p.y-.16)*5.2,2.));
+    sheet=mix(sheet,silk,diffusion);
     vec3 key=mix(vec3(1.09,1.015,.926),vec3(.88,.98,1.15),smoothstep(-.45,.22,p.y-p.x));
+    key=mix(key,vec3(1.017,1.,.977),diffusion*.628);
     vec3 linear=c.rgb/max(.001,c.a)*ao*exposure*sheet*key;
+    float floorBounce=smoothstep(-.035,.391,-p.y+.086*p.x);
+    linear*=1.+bounce*floorBounce*(.84+.97*(1.-smoothstep(.05,.39,dot(linear,vec3(.24,.68,.08)))));
     vec3 lit=ACESFilmicToneMapping(linear);
     vec3 srgb=sRGBTransferOETF(vec4(lit,1.)).rgb;
     color=mix(bg,max(vec3(.009),srgb*1.025-.021),c.a*(1.-smoothstep(4.32,6.88,z/span)));
@@ -188,7 +193,7 @@ export class Studio {
       depthTest:false,depthWrite:false,transparent:true,
       uniforms:{
         image:{value:target.texture},zbuf:{value:target.depthTexture},resolution:{value:this.size},
-        rack:{value:0},phaseSeed:{value:0},weight:{value:1},exposure:{value:.89},tint:{value:new T.Vector3()},opening:{value:0},nearZ:{value:1},farZ:{value:2000},span:{value:100}
+        diffusion:{value:0},bounce:{value:0},rack:{value:0},phaseSeed:{value:0},weight:{value:1},exposure:{value:.89},tint:{value:new T.Vector3()},opening:{value:0},nearZ:{value:1},farZ:{value:2000},span:{value:100}
       },
       vertexShader:'varying vec2 vUv; void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
       fragmentShader:fragment
@@ -239,7 +244,7 @@ export class Studio {
       key.position.y+=Math.sin(3*theta)*span*.115
     }
     this.fill.position.set(.63,.82,1.54).applyQuaternion(cam.quaternion)
-    this.fill.intensity=.25+1.2*T.MathUtils.smoothstep(-this.fill.position.z,-.82,.94)
+    this.fill.intensity=.25+.34*u.bounce.value+1.2*T.MathUtils.smoothstep(-this.fill.position.z,-.82,.94)
     key.target.position.copy(focus)
     const sh=key.shadow.camera
     const w=span*Math.max(.88,cam.aspect*.64)

@@ -9,13 +9,15 @@ export function card() {
   const shell=attach(node,shroud())
   const back=backplate()
   node.body.add(back)
-  const sink=attach(node,cooler()),pcb=attach(node,board())
+  const circuit=board()
+  const sink=attach(node,cooler()),pcb=attach(node,circuit)
   const panel=attach(node,bracket())
   node.bounds=[envelope(shell,[242,100,37],[0,0,16.7]),envelope(back,[242,100,3],[0,0,-3]),
     envelope(sink,[232,93,22],[0,0,9]),envelope(pcb,[154,108,8],[-40,-6,2]),
     envelope(panel,[37,105,14],[15,-2,5]),envelope(panel,[30,16,1],[16,-62,0])]
   node.frame=(t,portrait,wide=0)=>{
     const a=smooth(.061,.95,t),b=smooth(.17,1,t),c=smooth(.01,.48,t)
+    circuit.seal(t<.021)
     const tilt=smooth(.413,.962,t)
     const rise=portrait*smooth(.119,.747,t)
     const sweep=portrait*smooth(.073,.388,t)*(1-smooth(.393,.742,t))

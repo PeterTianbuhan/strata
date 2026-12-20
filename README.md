@@ -1,0 +1,60 @@
+# Strata
+
+双击同目录的 [Strata.html](Strata.html) 即可离线观看。默认从显卡开始。用支持 WebGL 2 和硬件加速的现代浏览器打开，画面里没有菜单、图例和水印。
+
+## 怎么走
+
+先往下滚一点，再拖动画面。停在半路时也能把零件转过来看。拆到尽头，移到零件上会有微弱的补光，点一下就能靠近。反向滚回起点，松开滚轮再往上滚一次，就会退回上一层。
+
+想从整台电脑开始，可以在显卡合着时按一次 Esc，等视角拉远后按 Home。打开本地文件后，把地址最后一个井号及其后的内容换成 `#computer/0` 也行。
+
+| 想做的事 | 鼠标和键盘 | 触控 |
+| --- | --- | --- |
+| 自由转动 | 左键拖动 | 单指拖动 |
+| 拆开或装回 | 滚轮、上下键、按住 Shift 上下拖 | 双指上下滑 |
+| 放大细看 | 捏合、Shift 或 Ctrl 加滚轮、+ / − | 双指捏合 |
+| 移动构图 | 右键、中键或 Alt 加拖动 | 双指横移 |
+| 开始或停下自动旋转 | T | 双指按住约 0.6 秒后放开 |
+| 恢复原构图，保留拆解位置 | R | 双指轻点 |
+| 拆至终点，选中一个零件 | 点击，或 End 后点零件 | 轻点，等停下后再点零件 |
+| 自动拆装，途中暂停 | 空格 | 点击后拖动接管 |
+| 装回，回上一层 | Esc 或退格。在起点再按一次 | 双指下滑。在起点再向下滑一次 |
+| 全屏 | F | 取决于浏览器 |
+| 保存当前画面 | P | 有键盘时可用 |
+
+按 P 会用当前长宽比重新渲染一张长边 3840 像素的 PNG，采用 16 次采样。16∶9 屏幕可得到 3840 × 2160 的壁纸。构图停稳时，地址会记录当前部件、拆解位置、转角、倍率和平移。收藏地址或刷新即可回到这里。在另一台机器上打开时，保留井号后面的部分即可。
+
+## 几条路线
+
+- 从显卡进入 PCB，点 GPU 封装，取下硅片，穿过金属互连，最后看鳍式晶体管。
+- 进入风罩，拿起一边的风扇，继续拆电机或轴承。另一侧也能独立进入。
+- 进入散热器，取出弯曲的热管，看铜管内的毛细结构。
+- 从机箱另一侧取出主板。散热器先抬起，接着 CPU、内存和固态盘依次离座。可以沿插座看触点，也可以沿存储颗粒走进三维闪存。
+- 在电源里取出电路板，再点大电容。转到圆筒上方，可以看见铝箔和隔纸从卷芯里展开。
+
+## 参照
+
+以[一台真实装机](https://www.reddit.com/r/sffpc/comments/1n288q3/first_pc_build_fractal_terra_rtx_5070_fe/)为线索。用产品尺寸、拆机照和器件剖面重建模型。外壳、鳍片、线圈和连接器均为实时三维几何。机内走线、隐藏的安装细节、硅片纹理和微观层次经过艺术化取舍。跨尺度时会放大局部并调整间距。不能据此推断真实掩模、引脚电气定义、制造尺寸或拆装工序。
+
+- 显卡外形和电路板参考 [KitGuru](https://www.kitguru.net/components/graphic-cards/dominic-moass/nvidia-rtx-5070-review/all/1/)、[LanOC](https://lanoc.org/review/video-cards/nvidia-rtx-5070-founders-edition?showall=1)、[ComputerBase](https://www.computerbase.de/artikel/grafikkarten/nvidia-geforce-rtx-5070-test.91530/) 和[快科技](https://m.mydrivers.com/newsview/1033848_all.html)的 RTX 5070 Founders Edition 照片。
+- 封装和芯片参考 [ASE 覆晶封装](https://ase.aseglobal.com/flip-chip-packaging/)、[IEEE 互连结构](https://web.stanford.edu/class/ee311/NOTES/Interconnect_Havemann.pdf#page=4) 和 [Berkeley FinFET](https://www2.eecs.berkeley.edu/Pubs/TechRpts/2018/Archive/EECS-2018-148.pdf#page=20)。散热器参考 [Celsia 热管剖面](https://celsiainc.com/wp-content/uploads/2017/05/Celsia-Datasheet-Heat-Pipe.pdf#page=1)。
+- 存储器结构参考 [TechInsights 的三星 GDDR7 分析](https://www.techinsights.com/blog/samsung-8gb-gddr7-k4v80165zc-floorplan-analysis)、[Micron GDDR7 封装](https://assets.micron.com/adobe/assets/urn%3Aaaid%3Aaem%3A087330f6-6d71-4575-b622-cb10f20cdaf0/original/as/gddr7-product-brief.pdf#page=2) 和 [Kioxia 三维闪存](https://www.kioxia.com/en-jp/business/news/2020/20200131-1.html)。
+- 整机参考 [Fractal Terra Jade](https://www.fractal-design.com/products/cases/terra-series/terra/terra-jade/)、[ROG Strix B850-I](https://rog.asus.com/uk/motherboards/rog-strix/rog-strix-b850-i-gaming-wifi/)、[Ryzen 7 9700X](https://www.amd.com/en/products/processors/desktops/ryzen/9000-series/amd-ryzen-7-9700x.html)、[AM5 插座图纸](https://static.deren.com/static/lib/ueditor/1.4.3/net/upload/file/20240711/6385628836295613387284466.pdf#page=1)、[Corsair 内存外形尺寸](https://help.corsair.com/hc/en-us/articles/34381966388881-RAM-Memory-Module-Dimensions) 和 [NH-L12Sx77](https://aphnetworks.com/reviews/noctua-nh-l12sx77/2)。
+- 电源参考 [Corsair SF750](https://www.corsair.com/ww/en/explorer/diy-builder/power-supply-units/sf750sf850sf1000-platinum-atx-31-everything-you-need-to-know/)、[HardZone 拆机](https://hardzone.es/reviews/fuentes-alimentacion/corsair-sf750/)、[Cybenetics 元件清单](https://gzhls.at/blob/ldb/5/b/7/9/9f5d5e7b69bf59554912b639afe463ea63c4.pdf#page=4) 和 [Nichicon 铝电解电容结构](https://www.nichicon.co.jp/english/products/pdf/aluminum-e.pdf#page=4)。
+
+## 本地开发
+
+使用 Node.js 22.12 以上和 npm。第一次运行 `npm ci`。运行 `npm run dev -- --port 5070` 后在浏览器里打开 [127.0.0.1:5070](http://127.0.0.1:5070/)。`npm run lint` 做静态检查，`npm run build` 生成可直接分发的单文件 Strata.html 和 dist/index.html。构建时保留 Three.js 许可证，网页不依赖外部脚本、字体、图片或服务。
+
+建模尺度由各子装配定义，整机使用毫米。src/terra.ts 和 src/card.ts 组装场景，src/director.ts 处理层级衔接和点选，src/camera.ts 处理取景，src/studio.ts 负责光照与采样。默认测试使用本机 Chrome。以下测试需先完成构建，其中 forest、seams 和 profile 还需要开发服务器。
+
+```sh
+node tools/walk.mjs
+node tools/turntable.mjs
+node tools/touch.mjs
+SIZE=1280x800,390x844,1680x720 node tools/forest.mjs
+SIZE=416x260,222x444,650x280 node tools/seams.mjs
+SPIN=1 node tools/profile.mjs computer card mainboard
+```
+
+forest 先从开发版的几何投影中选点，再在离线版执行鼠标点击和触摸。seams 分别渲染每次镜头衔接前后的画面，比较像素差异。截图和日志写入 output/。

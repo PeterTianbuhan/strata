@@ -5,8 +5,8 @@ type Context=CanvasRenderingContext2D
 
 // Draw a mask for three independent properties: metal coverage, film
 // thickness and diffractive response. No colours are baked into the floorplan.
-function photomask(){
-  const size=3072
+function photomask(kind:'graphics'|'cores'|'ports'){
+  const size=kind==='graphics'?3072:2048
   function surface(w:number,h:number){
     const canvas=document.createElement('canvas')
     canvas.width=w;canvas.height=h
@@ -72,6 +72,91 @@ function photomask(){
       g.fillRect((w-l)*rand(),j+1,l,1)
     }
     g.restore()
+  }
+  if(kind!=='graphics'){
+    const hh=kind==='cores'?1256:1144
+    mask.canvas.height=hh
+    const floor=(x:number,y:number,w:number,h:number,t:number)=>block(mask,x,y,w,h,t)
+    floor(0,0,size,hh,.62)
+    for(let i=0;i<8;i++){
+      const j=4+i*3
+      mask.lineWidth=i%2===0?2:1
+      mask.strokeStyle=rgb(i%2===0?46:215,47+i*6,182)
+      mask.strokeRect(j,j,size-2*j,hh-2*j)
+    }
+    if(kind==='cores'){
+      // Eight repeated CPU tiles facing the common rows of SRAM.
+      const core=surface(434,381)
+      block(core,0,0,434,381,.34)
+      for(let i=0;i<8;i++){
+        const x=14+(i%4)*80,y=8+Math.floor(i/4)*124
+        block(core,x,y,76,118,.50)
+        grid(core,x+2,y+4,72,32,3,2,.62)
+        grid(core,x+2,y+89,71,25,5,2,.70)
+      }
+      grid(core,17,264,281,107,8,4,.15)
+      grid(core,346,11,78,216,2,12,.41)
+      rails(core,330,0,12,380,true,3)
+      rails(core,2,252,431,9,false,3)
+      block(core,306,264,114,107,.68)
+      rails(core,315,264,103,21,false,4)
+      for(let i=0;i<4;i++){
+        const x=39+i*450
+        for(let s=0;s<2;s++){
+          mask.save()
+          mask.translate(x,s?hh-42:42)
+          mask.scale(1,s?-1:1)
+          mask.drawImage(core.canvas,0,0)
+          for(let j=0;j<4;j++)grid(mask,1+j*109,396,104,171,4,7,.76)
+          rails(mask,0,383,435,11,false,3)
+          rails(mask,436,0,13,560,true,3)
+          mask.restore()
+        }
+      }
+      rails(mask,43,610,1784,30,false,4)
+      for(let i=0;i<2;i++){
+        const y=115+i*552
+        floor(1849,y,157,471,.57)
+        grid(mask,1871,y+17,119,207,4,8,.54)
+        grid(mask,1871,y+234,119,220,4,8,.54)
+        rails(mask,1845,y,17,476,true,4)
+      }
+    }else{
+      for(let i=0;i<8;i++){
+        const x=37+i*247
+        for(const y of [35,913]){
+          floor(x,y,238,194,.22+i*.037)
+          for(let k=0;k<4;k++){
+            grid(mask,x+k*60+3,y+7,52,87,2,6,.6)
+            grid(mask,x+k*60+3,y+101,52,84,2,6,.67)
+          }
+          rails(mask,x+7,y+94,224,7,false,3)
+        }
+      }
+      for(let i=0;i<2;i++)for(let j=0;j<4;j++){
+        const y=243+165*j,x=i?1801:39
+        floor(x,y,206,152,.27)
+        grid(mask,x+6,y+2,156,148,6,6,.33)
+        rails(mask,x+168,y+2,32,146,true,3)
+      }
+      for(let i=0;i<6;i++){
+        const x=269+253*i
+        floor(x,252,246,635,.274+i*.057)
+        for(let k=0;k<8;k++){
+          const y=253+78*k
+          floor(x+6,y+2,219,70,.5)
+          grid(mask,x+16+(k%2)*91,y+9,111,49,6,3,i%2?.17:.8)
+        }
+        rails(mask,x+229,251,13,633,true)
+      }
+      for (const y of [231,553,900])rails(mask,39,y,size-78,14,false,3)
+    }
+    mask.fillStyle='rgba(212,105,230,.37)'
+    for(let i=0;i<103;i++)mask.fillRect(31+i*19.366,34,i%4===0?3:1,hh-68)
+    for(let i=0;i<61;i++)mask.fillRect(31,34+i*(hh-68)/61,size-62,i%3===0?2:1)
+    const tex=new T.CanvasTexture(mask.canvas)
+    tex.anisotropy=8
+    return tex
   }
   // Reuse the layout cell, just as adjacent compute blocks on a die repeat.
   const sm=surface(255,212)
@@ -153,8 +238,8 @@ function photomask(){
   return map
 }
 
-export function siliconFilm(){
-  const map=photomask()
+export function siliconFilm(kind:'graphics'|'cores'|'ports'='graphics'){
+  const map=photomask(kind)
   const scan={value:0}
   const m=new T.MeshStandardMaterial({color:0x272636,metalness:.9,roughness:.192})
   m.onBeforeCompile=s=>{

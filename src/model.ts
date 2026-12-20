@@ -9,6 +9,9 @@ export interface Shot {
   fill: number
   tint?: Vec
   exposure?: number
+  diffuse?: number
+  bounce?: number
+  rack?: number
 }
 export interface Study {
   id: string

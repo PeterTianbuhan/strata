@@ -225,6 +225,7 @@ export function board(){
     envelope(link,[93,17,3]),envelope(bolts,[133,82,4],[-45,0,0])]
   node.frame=(t,portrait)=>{
     const a=smooth(0,.95,t),b=smooth(.15,1,t)
+    seal(false)
     pack.position.z=b*(72+62*portrait)+10*a
     pack.position.x=chipX-17.34*b*(1-portrait)
     pack.rotation.x=-.41*b
@@ -246,6 +247,10 @@ export function board(){
     outputs.rotation.y=-tau/4+.418*b
     return {az:-14-24*a+30*portrait*a,el:17+27*b+9*portrait*a,bank:9-16*b+portrait*(32-33*a),fill:.857+.036*portrait,tint:[.1,.085,.012],exposure:1.09}
   }
+  function seal(shut:boolean){
+    pack.visible=!shut
+    for(const chip of vram)chip.visible=!shut
+  }
   node.frame(0,0)
-  return node
+  return Object.assign(node,{seal})
 }

@@ -86,7 +86,7 @@ function contacts(g:Parent){
 }
 // Two array areas separated by peripheral circuitry. Each repeated bank is
 // divided into four arrays, with independent word-line and bit-line textures.
-function arrayFilm(){
+export function arrayFilm(){
   const tex=etching(1480,2336,g=>{
     const rand=random(3216)
     g.fillStyle='#141824';g.fillRect(0,0,1480,2336)

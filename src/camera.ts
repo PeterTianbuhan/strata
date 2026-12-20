@@ -79,5 +79,5 @@ export function compose(node:Study,progress:number,aspect:number,orbit=new Orbit
   const focus=center.applyQuaternion(rotation)
   rotation.multiply(orbit.q)
   return {focus,rotation,span,zoom:orbit.zoom,pan:orbit.pan.clone(),
-    exposure:shot.exposure??.87,tint:new T.Vector3(...(shot.tint??[0,0,0])),opening:progress}
+    rack:shot.rack??0,bounce:shot.bounce??0,diffuse:shot.diffuse??0,exposure:shot.exposure??.87,tint:new T.Vector3(...(shot.tint??[0,0,0])),opening:progress}
 }

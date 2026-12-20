@@ -3,11 +3,12 @@ import {Orbit} from './camera'
 import {gestures} from './gestures'
 import {Director} from './director'
 import {card} from './card'
+import {terra} from './terra'
 import {clamp,lerp,smooth,tau} from './parts'
 import type {Study} from './model'
 
 const canvas=document.querySelector('canvas')!
-const director=new Director(canvas,card())
+const director=new Director(canvas,terra(card()))
 const {studio}=director
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 const orbit=new Orbit(),aim=new Orbit()
@@ -70,7 +71,9 @@ function syncURL(){
 }
 function resize(){
   const density=Math.min(devicePixelRatio,Math.sqrt(4200000/(innerWidth*innerHeight)))
+  const oldAspect=studio.camera.aspect
   studio.resize(Math.round(innerWidth*density),Math.round(innerHeight*density))
+  if(Math.abs(oldAspect-studio.camera.aspect)>.001)director.select(director.current)
   stillFrame()
   refine()
 }
@@ -83,7 +86,7 @@ function fromURL(){
   viewpoints.clear()
   orbit.copy(Orbit.fromUrl(angle))
   aim.copy(orbit)
-  director.select(director.catalog.get(id)??director.root)
+  director.select(director.catalog.get(id)??director.catalog.get('card')!)
   p=target=clamp(Number(pos)||0)
   resize()
   syncURL()
