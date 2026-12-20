@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {study,envelope} from './model'
+import {conductor,dataCable} from './conductor'
+import {study,envelope,attach} from './model'
 import {batch,box,disc,group,smooth,tau,type Vec} from './parts'
 import {finish,metal as M} from './surfaces'
 import {loom,dress} from './loom'
@@ -141,6 +142,14 @@ export function harness(){
     node.body.add(rig.body)
     node.bounds.push(envelope(rig.body,[221,[58,39,20,51][i],41],[0,i===3?-4:0,2]))
   }
+  const braid=conductor(),shield=dataCable()
+  const copper=attach(node,braid),data=attach(node,shield)
+  copper.visible=data.visible=false
+  copper.scale.setScalar(.744);data.scale.setScalar(.764)
+  let selected=0
+  braid.hitArea=rigs.slice(0,3).map(r=>r.body)
+  braid.pick=o=>{selected=rigs.findIndex(r=>r.body===o)}
+  shield.hitArea=[rigs[3].body]
   function arrange(unplug:number,travel:number,fold:number,spread=0,portrait=0){
     for(const [i,rig] of rigs.entries()){
       const back=i%2===0
@@ -157,6 +166,11 @@ export function harness(){
   node.frame=(t,portrait)=>{
     const a=smooth(.023,.994,t)
     arrange(1,1,1,a,portrait)
+    const pick=rigs[selected]??rigs[0]
+    braid.surfaceSample=pick.body
+    shield.surfaceSample=rigs[3].body
+    pick.inspect(copper,[20,5,5][selected]??6)
+    rigs[3].inspect(data,0)
     return {az:-19+11*a,el:23+8*a,bank:7-13*a+portrait*(61-51*a),fill:.876,exposure:1.557,diffuse:.53,tint:[.126,.213,.19]}
   }
   node.frame(0,0)

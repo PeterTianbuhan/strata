@@ -240,6 +240,11 @@ addEventListener('keydown',e=>{
     if(e.key==='ArrowUp'&&p===0&&!e.repeat)ascend()
     else if(!cross){glide=null;target=clamp(target+(e.key==='ArrowUp'?-.09:.09));wake()}
   }else if(e.key==='Home'||e.key==='End')glideTo(e.key==='Home'?0:1)
+  else if((key==='q'||key==='e')&&!cross)input.roll((key==='q'?-1:1)*tau/48)
+  else if((key==='arrowleft'||key==='arrowright')&&!cross){
+    input.spin(Math.max(320,Math.min(innerWidth*.81,innerHeight*1.37))*(key==='arrowleft'?-1:1)/48,0)
+    darken(); wake()
+  }
   else if(e.key.toLowerCase()==='r'&&!cross)input.reset()
   else if(e.key==='+'||e.key==='=')input.zoom(1.18)
   else if(e.key==='-'||e.key==='_')input.zoom(1/1.18)

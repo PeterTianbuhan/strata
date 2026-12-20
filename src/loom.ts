@@ -119,7 +119,19 @@ export function loom(braided=true){
     geometry.computeBoundingSphere()
     if(geometry.boundingBox)geometry.computeBoundingBox()
   }
-  return {body,dock,line,finish,place}
+  function inspect(sample:T.Group,wire:number){
+    const site=new T.Vector3(),tmp=new T.Vector3()
+    function point(i:number){
+      const k=(wire*(lc+1)+i)*(nc+1)
+      return site.fromBufferAttribute(verts,k).lerp(tmp.fromBufferAttribute(verts,k+nc/2),.5)
+    }
+    body.updateMatrix()
+    const mid=point(lc/2).clone()
+    const tangent=point(lc/2+1).sub(mid).normalize()
+    sample.position.copy(mid).applyMatrix4(body.matrix)
+    sample.quaternion.setFromUnitVectors(basisZ,tangent).premultiply(body.quaternion)
+  }
+  return {body,dock,line,finish,place,inspect}
 }
 
 export function dress(x:number,y:number,z:number,count:number,slack:number,roll=0){

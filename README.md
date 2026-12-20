@@ -11,6 +11,7 @@
 | 想做的事 | 鼠标和键盘 | 触控 |
 | --- | --- | --- |
 | 自由转动 | 左键拖动 | 单指拖动 |
+| 转动地平线 | Q / E 或按住 Ctrl 左右拖 | 双指扭转 |
 | 拆开或装回 | 滚轮、上下键、按住 Shift 上下拖 | 双指上下滑 |
 | 放大细看 | 捏合、Shift 或 Ctrl 加滚轮、+ / − | 双指捏合 |
 | 移动构图 | 右键、中键或 Alt 加拖动 | 双指横移 |
@@ -32,6 +33,8 @@
 - 从机箱另一侧取出主板。散热器先抬起，接着 CPU、内存和固态盘依次离座。可以沿插座看触点，也可以沿存储颗粒走进三维闪存。
 - 在电源里取出电路板，再点大电容。转到圆筒上方，可以看见铝箔和隔纸从卷芯里展开。
 
+- 在整机下方取出线束。点上面三束能看到单线编织套和绞合铜丝，点最下面的前置连接线能看到 USB 线的屏蔽和差分线对。
+
 ## 参照
 
 以[一台真实装机](https://www.reddit.com/r/sffpc/comments/1n288q3/first_pc_build_fractal_terra_rtx_5070_fe/)为线索。用产品尺寸、拆机照和器件剖面重建模型。外壳、鳍片、线圈和连接器均为实时三维几何。机内走线、隐藏的安装细节、硅片纹理和微观层次经过艺术化取舍。跨尺度时会放大局部并调整间距。不能据此推断真实掩模、引脚电气定义、制造尺寸或拆装工序。
@@ -40,6 +43,7 @@
 - 封装和芯片参考 [ASE 覆晶封装](https://ase.aseglobal.com/flip-chip-packaging/)、[IEEE 互连结构](https://web.stanford.edu/class/ee311/NOTES/Interconnect_Havemann.pdf#page=4) 和 [Berkeley FinFET](https://www2.eecs.berkeley.edu/Pubs/TechRpts/2018/Archive/EECS-2018-148.pdf#page=20)。散热器参考 [Celsia 热管剖面](https://celsiainc.com/wp-content/uploads/2017/05/Celsia-Datasheet-Heat-Pipe.pdf#page=1)。
 - 存储器结构参考 [TechInsights 的三星 GDDR7 分析](https://www.techinsights.com/blog/samsung-8gb-gddr7-k4v80165zc-floorplan-analysis)、[Micron GDDR7 封装](https://assets.micron.com/adobe/assets/urn%3Aaaid%3Aaem%3A087330f6-6d71-4575-b622-cb10f20cdaf0/original/as/gddr7-product-brief.pdf#page=2) 和 [Kioxia 三维闪存](https://www.kioxia.com/en-jp/business/news/2020/20200131-1.html)。
 - 整机参考 [Fractal Terra Jade](https://www.fractal-design.com/products/cases/terra-series/terra/terra-jade/)、[ROG Strix B850-I](https://rog.asus.com/uk/motherboards/rog-strix/rog-strix-b850-i-gaming-wifi/)、[Ryzen 7 9700X](https://www.amd.com/en/products/processors/desktops/ryzen/9000-series/amd-ryzen-7-9700x.html)、[AM5 插座图纸](https://static.deren.com/static/lib/ueditor/1.4.3/net/upload/file/20240711/6385628836295613387284466.pdf#page=1)、[Corsair 内存外形尺寸](https://help.corsair.com/hc/en-us/articles/34381966388881-RAM-Memory-Module-Dimensions) 和 [NH-L12Sx77](https://aphnetworks.com/reviews/noctua-nh-l12sx77/2)。
+- USB 线屏蔽结构参考 [USB-IF 线缆规范](https://usb.org/sites/default/files/CabConn_3_0_Compliance_Document_20101020.pdf#page=20)。
 - 电源参考 [Corsair SF750](https://www.corsair.com/ww/en/explorer/diy-builder/power-supply-units/sf750sf850sf1000-platinum-atx-31-everything-you-need-to-know/)、[HardZone 拆机](https://hardzone.es/reviews/fuentes-alimentacion/corsair-sf750/)、[Cybenetics 元件清单](https://gzhls.at/blob/ldb/5/b/7/9/9f5d5e7b69bf59554912b639afe463ea63c4.pdf#page=4) 和 [Nichicon 铝电解电容结构](https://www.nichicon.co.jp/english/products/pdf/aluminum-e.pdf#page=4)。
 
 ## 本地开发

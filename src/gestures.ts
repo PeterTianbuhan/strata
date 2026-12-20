@@ -18,12 +18,12 @@ interface Actions {
   ascend:()=>void
   hasParent:()=>boolean
 }
-type Drag={x:number,y:number,originY:number,progress:number,kind:'orbit'|'slide'|'scrub'|'released',moved:boolean}
+type Drag={x:number,y:number,originY:number,progress:number,kind:'orbit'|'roll'|'slide'|'scrub'|'released',moved:boolean}
 export function gestures(canvas:HTMLCanvasElement,api:Actions){
   const pointers=new Map<number,Drag>()
   const {live,target}=api
   let lastWheel=0,reverse=0,backwards=0
-  let pair:{originY:number,x:number,y:number,span:number,
+  let pair:{originY:number,x:number,y:number,span:number,angle:number,twist:boolean,
     start:number,mode:'wait'|'pinch'|'scrub'|'slide',progress:number}|null=null
   let pending=0,pointing=0,hoverX=0,hoverY=0
   const vector=new Vector3(),delta=new Quaternion()
@@ -35,6 +35,18 @@ export function gestures(canvas:HTMLCanvasElement,api:Actions){
     const angle=vector.length()*turn
     delta.setFromAxisAngle(vector.normalize(),angle)
     target.q.multiply(delta).normalize()
+  }
+  function roll(angle:number,x=innerWidth*.5,y=innerHeight*.5){
+    if(api.busy())return
+    api.takeOver()
+    const px=(target.pan.x+.5)*innerWidth-x,py=(target.pan.y+.5)*innerHeight-y
+    const sin=Math.sin(angle),cos=Math.cos(angle)
+    target.pan.x+=((cos-1)*px-sin*py)/innerWidth
+    target.pan.y+=(sin*px+(cos-1)*py)/innerHeight
+    target.pan.clampScalar(-.83,.83)
+    target.q.multiply(delta.setFromAxisAngle(vector.set(0,0,1),angle)).normalize()
+    api.darken()
+    api.wake()
   }
   function zoom(by:number,x=innerWidth*.5,y=innerHeight*.5){
     if(api.busy())return
@@ -69,31 +81,45 @@ export function gestures(canvas:HTMLCanvasElement,api:Actions){
     const x=(a.x+b.x)*.5,y=(a.y+b.y)*.5
     const dx=x-pair.x,dy=y-pair.y
     const span=Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))
+    const angle=Math.atan2(b.y-a.y,b.x-a.x)
+    const turn=Math.atan2(Math.sin(angle-pair.angle),Math.cos(angle-pair.angle))
+    const twist=Math.abs(turn)*span*.5
     if(pair.mode==='wait'){
       const pinch=Math.abs(span-pair.span)
-      if(Math.max(pinch,Math.abs(dx),Math.abs(dy))<7)return
-      if(pinch>Math.max(Math.abs(dx),Math.abs(dy))*.95)pair.mode='pinch'
+      if(Math.max(twist,pinch,Math.abs(dx),Math.abs(dy))<7)return
+      if(Math.max(twist,pinch)>Math.max(Math.abs(dx),Math.abs(dy))*.95)pair.mode='pinch'
       else if(Math.abs(dx)>Math.abs(dy)*1.12)pair.mode='slide'
       else pair.mode='scrub'
     }
     if(pair.mode==='scrub')api.scrub(-dy/(innerHeight*.555))
     else {
-      if(pair.mode==='pinch')zoom(span/pair.span,pair.x,pair.y)
+      if(pair.mode==='pinch'){
+        zoom(span/pair.span,pair.x,pair.y)
+        if(pair.twist||Math.abs(turn)>.083){
+          pair.twist=true
+          roll(turn,pair.x,pair.y)
+          pair.angle=angle
+        }
+      }
       slide(dx,dy)
     }
     pair.span=span;pair.x=x;pair.y=y
     api.wake()
   }
   // macOS Safari reports trackpad pinch events separately from wheel events.
-  let safariScale=1
+  let safariScale=1,safariAngle=0
   for(const type of ['gesturestart','gesturechange','gestureend']){
     canvas.addEventListener(type,e=>{
       e.preventDefault()
       if(pointers.size||api.busy())return
-      const g=e as Event & {scale:number,clientX?:number,clientY?:number}
-      if(type==='gesturestart')safariScale=1
+      const g=e as Event & {scale:number,rotation?:number,clientX?:number,clientY?:number}
+      if(type==='gesturestart'){safariScale=1;safariAngle=g.rotation??0}
       if(type!=='gesturechange'||!Number.isFinite(g.scale)||g.scale<=0)return
       zoom(g.scale/safariScale,g.clientX,g.clientY)
+      if(g.rotation!==undefined&&Number.isFinite(g.rotation)){
+        roll((g.rotation-safariAngle)*tau/360,g.clientX,g.clientY)
+        safariAngle=g.rotation
+      }
       safariScale=g.scale
     },{passive:false})
   }
@@ -130,13 +156,13 @@ export function gestures(canvas:HTMLCanvasElement,api:Actions){
     const stopped=api.takeOver()
     canvas.setPointerCapture(e.pointerId)
     pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,originY:e.clientY,
-      kind:e.shiftKey?'scrub':e.button!==0||e.altKey?'slide':'orbit',progress:api.progress(),moved:stopped})
+      kind:e.shiftKey?'scrub':e.ctrlKey?'roll':e.button!==0||e.altKey?'slide':'orbit',progress:api.progress(),moved:stopped})
     if(pointers.size===2){
       const [a,b]=Array.from(pointers.values())
       a.moved=b.moved=true
       const x=(a.x+b.x)*.5,y=(a.y+b.y)*.5
       pair={originY:y,x,y,span:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y)),
-        progress:api.progress(),start:performance.now(),mode:'wait'}
+        angle:Math.atan2(b.y-a.y,b.x-a.x),twist:false,progress:api.progress(),start:performance.now(),mode:'wait'}
       api.pause()
       target.copy(live)
     }
@@ -168,6 +194,7 @@ export function gestures(canvas:HTMLCanvasElement,api:Actions){
       if(!pending)pending=requestAnimationFrame(movePair)
       return
     }else if(start.kind==='scrub')api.scrub(-dy/(innerHeight*.62))
+    else if(start.kind==='roll')roll(dx*tau/Math.max(320,innerWidth*.81))
     else if(start.kind==='slide') {
       slide(dx,dy)
     }else spin(dx,dy)
@@ -206,5 +233,5 @@ export function gestures(canvas:HTMLCanvasElement,api:Actions){
     cancelAnimationFrame(pointing);pointing=0
     if(!pointers.size)api.darken()
   })
-  return {pressed:()=>pointers.size>0,zoom,reset}
+  return {pressed:()=>pointers.size>0,zoom,reset,roll,spin}
 }

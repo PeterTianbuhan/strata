@@ -106,13 +106,22 @@ export class Director {
       // Approach the original surface first. Only the small sample comes up
       // through it. The wider field drops out of focus behind the section.
       branch.body.visible=true
-      const retreat=smooth(.411,.979,t)**2
+      const retreat=branch.surfaceSample?smooth(.336,.963,t)**2:smooth(.411,.979,t)**2
       const removed=new Map<T.Object3D,T.Vector3>()
       for(const o of parent.body.children) {
         if(o===branch.body)continue
         removed.set(o,o.position.clone())
         const parentScale=parent.body.getWorldScale(new T.Vector3()).x
-        if(o.position.z>branch.body.position.z+3){
+        if(branch.surfaceSample&&o!==branch.surfaceSample) {
+          // Peel adjacent bundles away in the original screen plane before
+          // the lens rotates down the length of the selected conductor.
+          const direction=o.getWorldPosition(new T.Vector3()).sub(b.focus).applyQuaternion(a.rotation.clone().invert())
+          direction.z=0
+          if(direction.lengthSq()<1e-7)direction.x=1
+          direction.normalize().multiplyScalar(smooth(.035,.568,t)*a.span*1.371/parentScale)
+          direction.applyQuaternion(v.rotation).applyQuaternion(parent.body.getWorldQuaternion(new T.Quaternion()).invert())
+          o.position.add(direction)
+        }else if(!branch.surfaceSample&&o.position.z>branch.body.position.z+3){
           // Pull the already separated routing layers away parallel to the
           // stack. Moving them down would put them straight through the lens.
           o.position.z+=smooth(0,.63,t)*1.7*a.span/parentScale
@@ -121,7 +130,8 @@ export class Director {
           // This is especially visible on the two independently tilted dies.
           const normal=new T.Vector3(0,0,1).applyQuaternion(v.rotation)
           normal.applyQuaternion(parent.body.getWorldQuaternion(new T.Quaternion()).invert())
-          o.position.addScaledVector(normal,-retreat*10*b.span/parentScale)
+          const extra=branch.surfaceSample?smooth(.794,.967,t)**2*a.span:0
+          o.position.addScaledVector(normal,-(retreat*10*b.span+extra)/parentScale)
         }
       }
       this.paint(v,smooth(.356,.629,t)*(1-smooth(.788,.941,t)))
@@ -182,7 +192,7 @@ export class Director {
       if(!o.visible)continue
       while(o.parent&&o.parent!==this.current.body)o=o.parent
       if(!o.visible)continue
-      const dest=this.current.branches.find(b=>b.body===o||b.lens||b.hitArea?.includes(o))
+      const dest=this.current.branches.find(b=>b.body===o||b.hitArea?.includes(o))??this.current.branches.find(b=>b.lens)
       if(dest){
         if(activate)dest.pick?.(o)
         this.spot.position.copy(h.point).addScaledVector(this.ray.ray.direction,-view.span*.20)
