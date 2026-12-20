@@ -312,7 +312,7 @@ async function save(){
   try {
     director.spotGain=0
     studio.resize(Math.round(innerWidth*scale),Math.round(innerHeight*scale))
-    for(let i=0;i<16;i++)studio.sample(i,stillFrame)
+    studio.expose(16,stillFrame)
     canvas.toBlob(file=>{
       if(!file)return
       const a=document.createElement('a')
@@ -420,4 +420,4 @@ if(import.meta.env.DEV||import.meta.env.MODE==='capture')Object.assign(window,{s
   inspection()
   canvas.dataset.ready='yes'
   cancelPolish()
-},expose:(n:number)=>{for(let i=0;i<n;i++)studio.sample(i,inspection)}})
+},expose:(n:number)=>studio.expose(n,inspection)})

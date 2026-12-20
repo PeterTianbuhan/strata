@@ -2,6 +2,8 @@
 
 双击同目录的 [Strata.html](Strata.html) 即可离线观看。默认从显卡开始。用支持 WebGL 2 和硬件加速的现代浏览器打开，画面里没有菜单、图例和水印。
 
+[整机](Strata.html#computer/0) · [显卡](Strata.html#card/0) · [短片](Strata.html#film) · [巡游](Strata.html#tour) · [十六个机位](Wallpapers/Index.html)
+
 ## 怎么走
 
 先往下滚一点，再拖动画面。停在半路时也能把零件转过来看。拆到尽头，移到零件上会有微弱的补光，点一下就能靠近。反向滚回起点，松开滚轮再往上滚一次，就会退回上一层。
@@ -32,6 +34,12 @@
 按 Shift + A，跟着镜头从整机钻进显卡，直到看见晶体管，再回到原点。一次循环约 2 分 15 秒。按 A 可以从当前部件开始看完整巡游，经过所有分支，整圈约 17 分半。也可以直接打开[短片](Strata.html#film)或[完整巡游](Strata.html#tour)。
 
 放映中按 A 或空格可暂停，再按一次继续。用鼠标或手指拖动就可以拿回镜头，即使正从一个尺度穿到下一个尺度也可以转动、调焦距、滚动前后看、按 P 保存。松手后按空格走完剩下的一段。刷新会恢复停下时的构图。
+
+## 壁纸
+
+打开[十六个机位](Wallpapers/Index.html)可从任意一张图进入三维场景。点进去后可以转到背面、拆开或装回。图集会根据窗口方向切换横竖版，浏览器的后退键会回到图集。
+
+[桌面预览](Wallpapers/Desktop.jpg)对应 Wallpapers/Desktop 下的 3840 × 2160 原图。[手机预览](Wallpapers/Portrait.jpg)对应 Wallpapers/Portrait 下的 2160 × 3840 原图。每张原图都是 32 次采样的 PNG。竖版重新安排了角度与留白，部分零件的拆开方向也有变化。PNG 与图集可以分开用，图集的互动链接使用上一级目录中的 Strata.html。
 
 ## 几条路线
 
@@ -70,3 +78,20 @@ SPIN=1 node tools/profile.mjs computer card mainboard
 ```
 
 forest 先从开发版的几何投影中选点，再在离线版执行鼠标点击和触摸。seams 分别渲染每次镜头衔接前后的画面，比较像素差异。截图和日志写入 output/。
+
+### 输出作品
+
+构建单文件后，运行 `npm run capture` 生成带有渲染接口的本地副本。以下几个脚本只在制作时使用。观看不需要安装这些工具。
+
+```sh
+npm run capture
+node tools/wallpapers.mjs
+node tools/gallery.mjs
+node tools/gallery-check.mjs
+node tools/proof.mjs
+LONG=1 node tools/proof.mjs
+node tools/motion.mjs
+SAMPLES=10 MBIT=56 node tools/film.mjs
+```
+
+机位存放在 tools/stills.mjs。单独重出一张可用 `LAYOUT=Portrait node tools/wallpapers.mjs 11-Copper`，完成后重新运行图集生成与检查。影片输出使用 Chrome 的 WebCodecs 接口和 ffmpeg。每五秒写入一个片段，中断后在同一份渲染副本上以同样参数运行会从最后保存的位置继续。源文件、成片和图集都在本机生成。

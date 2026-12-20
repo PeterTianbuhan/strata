@@ -90,6 +90,7 @@ try{
           const f=first+i
           if(failure)throw Error(failure)
           window.frameAt(start+frameTime*f,samples,shutter*frameTime)
+          if(window.studio.renderer.getContext().isContextLost())throw Error('WebGL failed on frame '+f)
           const frame=new VideoFrame(canvas,{timestamp:Math.round(f*1e6/fps),duration:Math.round(1e6/fps),alpha:'discard'})
           encoder.encode(frame,{keyFrame:i%(fps*2)===0})
           frame.close()

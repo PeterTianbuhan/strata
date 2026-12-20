@@ -220,6 +220,19 @@ export class Studio {
     this.index=i
     try {draw()} finally {this.index=-1}
   }
+  // Bound the outstanding work for very dense, full-size stills. Reading
+  // one pixel waits for a batch to finish before another batch is queued.
+  expose(count:number,draw:()=>void){
+    const gl=this.renderer.getContext()
+    const probe=new Uint8Array(4)
+    for(let i=0;i<count;i++){
+      this.sample(i,draw)
+      if(i%3===2||i===count-1){
+        gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,probe)
+        if(gl.isContextLost()||!probe[3])throw Error('WebGL lost the print surface')
+      }
+    }
+  }
   render(focus:T.Vector3,span:number,opening:number) {
     const {key,camera:cam,renderer:gl}=this
     const u=this.quad.material.uniforms
