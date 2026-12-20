@@ -82,6 +82,8 @@
 
 GitHub Pages 从 `main` 分支构建。工作流只上传 `output/pages/`。影片和壁纸原图单独放在 Releases 里。更新机位后，重新输出原图，再运行 `node tools/gallery.mjs --refresh` 更新仓库内的横竖版缩略图。普通的 `node tools/gallery.mjs` 只更新本地图集。
 
+发布后运行 `node tools/pages-check.mjs https://petertianwork.me/strata/`。测试会在桌面和手机尺寸的 Chrome 中逐张打开图集，核对机位与拆解进度，后退回到图集，再检查三种放映模式。也可以传入本地静态服务器上作品的根地址。
+
 使用 Node.js 22.12 以上和 npm。第一次运行 `npm ci`。运行 `npm run dev -- --port 5070` 后在浏览器里打开 [127.0.0.1:5070](http://127.0.0.1:5070/)。`npm run lint` 做静态检查，`npm run build` 生成可直接分发的单文件 Strata.html 和 dist/index.html。构建时保留 Three.js 许可证，网页不依赖外部脚本、字体、图片或服务。
 
 建模尺度由各子装配定义，整机使用毫米。src/terra.ts 和 src/card.ts 组装场景，src/director.ts 处理层级衔接和点选，src/camera.ts 处理取景，src/studio.ts 负责光照与采样。默认测试使用本机 Chrome。以下测试需先完成构建，其中 anchor、forest、seams 和 profile 还需要开发服务器。
