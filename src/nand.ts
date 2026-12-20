@@ -69,21 +69,92 @@ function mask(){
   return m
 }
 
+// Hold arc length fixed as the flexible die-attach film leaves the back.
+// The wafer stays flat. The moving bend and release are staged to expose
+// a layer that would normally be bonded into the finished package.
+function adhesive(parent:T.Group){
+  const w=10.612,h=13.113,segments=128
+  const geometry=new T.BoxGeometry(w,h,.0098,1,segments,1)
+  const film=finish(0x693119,.239,.625,.923)
+  const decorate=film.onBeforeCompile
+  film.customProgramCacheKey=()=>'attach-film'
+  film.onBeforeCompile=function(s,renderer){
+    decorate.call(this,s,renderer)
+    s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
+      float skim=1.-abs(dot(normal,normalize(vViewPosition)));
+      vec3 edge=vec3(1.,.518,.157)*pow(skim,2.);
+      float band=.5+.5*cos(dot(normal,vec3(1.7,1.26,-1.91))*3.41);
+      outgoingLight+=edge*(.233+.218*band)+vec3(.031,.014,.004);
+      outgoingLight+=vec3(.014,.021,.032)*band;
+      #include <opaque_fragment>
+    `)
+  }
+  const strip=new T.Mesh(geometry,film)
+  strip.castShadow=strip.receiveShadow=true
+  parent.add(strip)
+  const extent=envelope(strip,[w,h,.0098])
+  const base=geometry.attributes.position.clone(),norm=geometry.attributes.normal.clone()
+  const pos=geometry.getAttribute('position') as T.BufferAttribute,normal=geometry.getAttribute('normal') as T.BufferAttribute
+  pos.setUsage(T.DynamicDrawUsage);normal.setUsage(T.DynamicDrawUsage)
+  const keys=Array.from({length:pos.count},(_,i)=>Math.round((.5-base.getY(i)/h)*segments))
+  const section=Array.from({length:segments+1},()=>({y:0,z:0,c:0,s:0}))
+  const points:T.Vector3[]=[]
+  for(let i=0;i<=segments;i+=4)for(const side of [-1,1])points.push(new T.Vector3(side*w*.5,0,0))
+  extent.points=points
+  let previous=-1
+  function bend(progress:number){
+    if(progress===previous)return
+    previous=progress
+    const peel=smooth(.23,.966,progress)
+    const loose=smooth(.703,1,progress)
+    const front=1-peel
+    const angle=(u:number)=>2.307*smooth(front,front+.277,u)-.614*loose*smooth(.43,1,u)
+      +.286*loose*smooth(.017,.53,u)
+    let y=h*.5,z=-.0244
+    for(let i=0;i<=segments;i++){
+      if(i){
+        const theta=angle((i-.5)/segments)
+        y-=h/segments*Math.cos(theta)
+        z-=h/segments*Math.sin(theta)
+      }
+      if(i%4===0)for(const k of [0,1]){
+        const q=points[i/2+k];q.y=y;q.z=z
+      }
+      const theta=angle(i/segments)
+      const row=section[i]
+      row.y=y;row.z=z;row.s=Math.sin(theta);row.c=Math.cos(theta)
+    }
+    for(let i=0;i<pos.count;i++){
+      const {y,z,s,c}=section[keys[i]]
+      pos.setXYZ(i,base.getX(i),y-s*base.getZ(i),z+c*base.getZ(i))
+      normal.setXYZ(i,norm.getX(i),norm.getY(i)*c-norm.getZ(i)*s,norm.getY(i)*s+norm.getZ(i)*c)
+    }
+    pos.needsUpdate=normal.needsUpdate=true
+    strip.position.set(-2.61*loose,1.117*loose,-2.714*loose)
+    strip.rotation.set(.11*loose,-.472*loose,.217*loose)
+    geometry.computeBoundingSphere()
+    if(geometry.boundingBox)geometry.computeBoundingBox()
+  }
+  bend(0)
+  return {bend,extent}
+}
+
 function chip(){
   const node=study('flash','闪存裸片')
   const layer=group(node.body)
   box(layer,wafer,10.687,13.185,.039,0,0,0,.012)
-  box(layer,glue,10.612,13.113,.0098,0,0,-.0244,.003)
+  const tape=adhesive(node.body)
   sheet(layer,mask(),10.593,13.078,0,0,.021)
   for(const y of fingers)box(layer,M.gold,.128,.127,.012,5.234,y,.021,.004)
   batch(layer)
   const spot=attach(node,flashStack(),.278,.831,-.384)
-  node.bounds=[envelope(layer,[10.7,13.211,.071])]
+  node.bounds=[envelope(layer,[10.7,13.211,.071]),tape.extent]
   node.frame=(t,portrait)=>{
     const a=smooth(.017,.922,t),b=smooth(.188,.997,t)
-    const pulse=smooth(.027,.549,t)*(1-smooth(.613,.987,t))
+    tape.bend(t)
+    const pulse=smooth(.027,.51,t)*(1-smooth(.518,.834,t))
     spot.position.z=-.416+.069*a
-    return {az:-27+22*a,el:29+19*pulse-12*b,bank:65-12*b-portrait*(59-7*b),
+    return {az:-27+58*a,el:29+19*pulse-4*b,bank:65+2*b-portrait*(59-7*b),
       fill:.829+.106*b+.77*pulse,exposure:1.021+.11*a,tint:[.18,.037,.23]}
   }
   return node

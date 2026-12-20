@@ -23,9 +23,18 @@ try{
     const result=await page.evaluate(()=>{
      const {director,studio}=window
      let focus=director.current.body
-     const [route,x,y,z]=location.hash.split('!')[1].split(',')
+     const [route,x,y,z,,face]=location.hash.split('!')[1].split(',')
      for(const index of route.split('.'))focus=focus.children[+index]
-     const pt=focus.position.clone().set(+x,+y,+z).applyMatrix4(focus.matrixWorld)
+     const pt=focus.position.clone().set(+x,+y,+z)
+     if(face!=null){
+       const geo=focus.geometry
+       const verts=[0,1,2].map(offset=>{
+         const id=3*Number(face)+offset
+         return pt.clone().fromBufferAttribute(geo.attributes.position,geo.index?.getX(id)??id)
+       })
+       pt.copy(verts[0]).multiplyScalar(+x).addScaledVector(verts[1],+y).addScaledVector(verts[2],+z)
+     }
+     pt.applyMatrix4(focus.matrixWorld)
      const ndc=pt.project(studio.camera)
      return Math.hypot(ndc.x*innerWidth/2,ndc.y*innerHeight/2)
     })
@@ -79,6 +88,31 @@ try{
   await check('bearing-l',.34)
   await rotate()
   await check('bearing-l',.34)
+  for(const [id,p] of [['flash',1],['strand',.61],['reservoir',.91],['ssd',.45]]){
+    await page.goto(url+'#'+id+'/'+p)
+    await check(id,p,false)
+    if(!live&&id!=='flash')continue
+    const point=live?await page.evaluate(()=>{
+      const d=window.director
+      // Find an actually exposed patch of the flexible sheet or cable.
+      for(let j=2;j<18;j++)for(let i=2;i<26;i++){
+        const x=Math.round(i*innerWidth/28),y=Math.round(j*innerHeight/20)
+        if(d.anchor(x,y)?.face!=null)return [x,y]
+      }
+    }):[260,209]
+    assert.ok(point,'No moving surface on '+id)
+    await page.mouse.click(...point,{button:'right'})
+    const selection=await check(id,p)
+    assert.equal(selection.split('!')[1].split(',').length,6)
+    await page.mouse.wheel(0,-298)
+    const swept=await check(id,p-.2)
+    assert.equal(swept.split('!')[1],selection.split('!')[1])
+    if(id==='flash'){
+      await page.reload()
+      assert.equal(await check(id,p-.2),swept)
+    }
+    console.log('Flexible',id,point)
+  }
   console.log(live?'development':'offline','Selected point stays centered, survives spin, part motion, resize, reload and return',front)
   await page.close()
  }

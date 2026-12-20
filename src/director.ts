@@ -101,7 +101,11 @@ export class Director {
     branch.frame(0,0)
     const a=compose(parent,1,this.aspect,from)
     const b=compose(branch,0,this.aspect,to)
-    const v=interpolate(a,b,t)
+    // Some silhouettes are only the width of a few filaments. Reach them
+    // earlier, before the surrounding assembly has completely left the shot.
+    const reach=branch.approach??0
+    const lead=smooth(.026,.627,t)*(1-smooth(.628,.967,t))*reach
+    const v=interpolate(a,b,t+lead)
     if(branch.lens){
       // Approach the original surface first. Only the small sample comes up
       // through it. The wider field drops out of focus behind the section.
@@ -141,7 +145,20 @@ export class Director {
     }
     const gap=smooth(2.7,15,a.span/b.span)
     const push=smooth(.084,.547,t)*(1-smooth(.551,.94,t))
-    v.span*=1-(.144+.127*gap)*push
+    if(reach)v.focus.lerp(b.focus,.54*smooth(.015,.53,t))
+    v.span*=1-(.144+.127*gap+reach*.23)*push
+    if(reach){
+      // Keep both ends clear of the frame as the long axis turns. Derive
+      // the minimum span from the moving outline in this intermediate view.
+      const inv=v.rotation.clone().invert(),q=new T.Vector3()
+      const focal=2*Math.tan(Math.PI/20),expand=2*Math.min(1.09,v.zoom)/.898
+      let full=v.span
+      for(const {o,points} of branch.bounds)for(const pt of points){
+        q.copy(pt).applyMatrix4(o.matrixWorld).sub(v.focus).applyQuaternion(inv)
+        full=Math.max(full,expand*Math.max(Math.abs(q.x)/this.aspect,Math.abs(q.y))+q.z*focal)
+      }
+      v.span=lerp(v.span,full,smooth(.06,.31,t)*(1-smooth(.766,.993,t)))
+    }
     const delta=smooth(.03+.071*gap,1,t)**(1.84+.68*gap)
     const undo=new Map<T.Object3D,T.Vector3>()
     for(const o of parent.body.children){
@@ -199,6 +216,10 @@ export class Director {
       if(!child.parent)return
       path.unshift(child.parent.children.indexOf(child))
       child=child.parent
+    }
+    if(object instanceof T.Mesh&&!(object instanceof T.InstancedMesh)&&
+      object.geometry.attributes.position.usage===T.DynamicDrawUsage&&hit.faceIndex!=null&&hit.barycoord){
+      return {path,local:hit.barycoord.clone(),face:hit.faceIndex}
     }
     return {path,local:object.worldToLocal(hit.point.clone())}
   }

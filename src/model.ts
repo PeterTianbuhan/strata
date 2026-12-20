@@ -21,6 +21,7 @@ export interface Study {
   frame: (progress:number,portrait:number,wide?:number)=>Shot
   bounds: Box[]
   lens?:boolean
+  approach?:number
   surfaceSample?:T.Object3D
   hitArea?:T.Object3D[]
   pick?:(object:T.Object3D)=>void

@@ -53,6 +53,7 @@ function carrier(){
 }
 function wires(){
   const node=study('bonds','引线键合')
+  node.approach=.157
   const left=group(node.body),right=group(node.body)
   for(const d of [-1,1]){
     const side=d<0?left:right

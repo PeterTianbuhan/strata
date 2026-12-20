@@ -7,6 +7,7 @@ import {smooth} from './parts'
 export interface Anchor {
   path:number[]
   local:T.Vector3
+  face?:number
 }
 export class Orbit {
   q=new T.Quaternion()
@@ -60,7 +61,7 @@ export class Orbit {
     let str='/'+vals.map(rounded).join(',')
     for(const [a,f] of this.anchors){
       const coords=a.local.toArray().map(n=>Math.round(n*1e7)/1e7)
-      str+='!'+[a.path.join('.'),...coords,rounded(f)].join(',')
+      str+='!'+[a.path.join('.'),...coords,rounded(f),...(a.face==null?[]:[a.face])].join(',')
     }
     return str
   }
@@ -77,11 +78,12 @@ export class Orbit {
       for(const encoded of anchors.slice(0,8)){
         const [route,...parts]=encoded.split(',')
         const path=route.split('.').map(Number),v=parts.map(Number)
-        if(v.length!==4||!v.every(n=>Number.isFinite(n)&&Math.abs(n)<1e5)||
+        const face=v.length===5?v.pop():undefined
+        if((face!=null&&(!Number.isSafeInteger(face)||face<0))||v.length!==4||!v.every(n=>Number.isFinite(n)&&Math.abs(n)<1e5)||
           path.length>48||!path.every(k=>Number.isInteger(k)&&k>=0&&k<1e5))continue
         const weight=Math.min(available,v[3])
         if(weight<=0)continue
-        o.anchors.set({path,local:new T.Vector3(v[0],v[1],v[2])},weight)
+        o.anchors.set({path,local:new T.Vector3(v[0],v[1],v[2]),face},weight)
         available-=weight
       }
     }
@@ -132,11 +134,22 @@ export function compose(node:Study,progress:number,aspect:number,orbit=new Orbit
   const focus=center.applyQuaternion(rotation)
   if(orbit.anchors.size){
     const origin=focus.clone()
-    for(const [{path,local},weight] of orbit.anchors){
+    for(const [{path,local,face},weight] of orbit.anchors){
       let mesh:T.Object3D|undefined=node.body
       for(const index of path)mesh=mesh?.children[index]
       if(!mesh)continue
-      const delta=local.clone().applyMatrix4(mesh.matrixWorld).sub(origin)
+      const delta=local.clone()
+      if(face!=null){
+        // Barycentric coordinates stay attached to a record of material as
+        // flexible cables, foils, labels and winding surfaces change shape.
+        if(!(mesh instanceof T.Mesh))continue
+        const {index,attributes:{position}}=mesh.geometry as T.BufferGeometry
+        const i=3*face
+        if(i+2>=(index?.count??position.count))continue
+        const at=(j:number)=>index?index.getX(j):j
+        T.Triangle.getInterpolatedAttribute(position,at(i),at(i+1),at(i+2),local,delta)
+      }
+      delta.applyMatrix4(mesh.matrixWorld).sub(origin)
       if(delta.length()<span*Math.max(2,aspect*1.25))focus.addScaledVector(delta,weight)
     }
   }

@@ -47,6 +47,7 @@ function halfPipe(material:T.Material,r:number,thickness:number,angle:number,ton
 }
 function capacitor(){
   const node=study('capacitor','存储电容')
+  node.approach=.062
   const foot=group(node.body)
   junction(foot,0,0,true)
   batch(foot)
@@ -81,8 +82,8 @@ function capacitor(){
       g.position.set(d*(outer?5.03*b+.432*c:2.37*c),outer?-.481*b:.67*c,outer?.21*b:-.289*c)
       g.rotation.z=(d===1?0:Math.PI)-d*(outer?.462*b:1.023*c)
     })
-    return {az:-24+15*b,el:61+8*a,bank:9-15*b-41*portrait+31*portrait*b,
-      fill:.834+.032*b,tint:[.021,.131,.51],exposure:.954}
+    return {az:-24+15*b,el:61+8*a,bank:(35+12*a-35*b)*(1-portrait)+portrait*(-32+16*b),
+      fill:.875+.019*b,tint:[.021,.131,.51],exposure:.954}
   }
   return node
 }

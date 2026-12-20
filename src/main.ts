@@ -26,6 +26,19 @@ let exporting=false
 let spin:{origin:Orbit,seconds:number}|null=null
 const spinAxis=new Vector3(0,1,.185).normalize()
 const arc=new Quaternion()
+// The cursor should not remain in the middle of an unattended screening.
+let idle=0
+function revealPointer(){
+  canvas.classList.remove('quiet')
+  clearTimeout(idle)
+  if(!screening?.playing&&!spin&&!document.fullscreenElement)return
+  idle=window.setTimeout(()=>{
+    if((screening?.playing||spin||document.fullscreenElement)&&!input.pressed())canvas.classList.add('quiet')
+  },1500)
+}
+for(const action of ['pointerdown','pointerup','pointermove','wheel'])
+  canvas.addEventListener(action,revealPointer,{passive:true})
+document.addEventListener('fullscreenchange',revealPointer)
 function turntable(){
   if(spin){takeOver();return}
   takeOver(true)
@@ -33,6 +46,7 @@ function turntable(){
   target=p;turning=false
   aim.copy(orbit)
   spin={origin:orbit.clone(),seconds:0}
+  revealPointer()
   darken()
   wake()
 }
@@ -41,6 +55,7 @@ function takeOver(catchMove=false){
   if(caught)cross!.held=true
   if(!spin&&!screening&&!caught)return false
   spin=screening=null
+  revealPointer()
   aim.copy(orbit)
   wake()
   return true
@@ -91,6 +106,7 @@ function play(featureFromStart=false){
     if(cross)cross.held=true
     screening={reel:score,clock:score.locate(director.current,p,cross),lead:0,playing:true,from:currentShot()}
   }
+  revealPointer()
   darken()
   director.spotGain=0
   wake()
@@ -189,8 +205,10 @@ function fromURL(){
     adopt(from)
     resize()
     screening={clock:0,reel,lead:1,playing:true,from}
+    revealPointer()
     wake();return
   }
+  revealPointer()
   resize()
   syncURL()
 }

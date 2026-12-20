@@ -28,7 +28,7 @@
 | 全屏 | F | 取决于浏览器 |
 | 保存当前画面 | P | 有键盘时可用 |
 
-想贴着风扇观察，可以先右键点一下轴心，再转动或拆开显卡。镜头会跟随选中的位置。转到背面时，前面的部件可能会挡住它。右键单击空白处会退回原倍率并保留转角，R 会恢复整幅构图。这个动作在部件内可用，穿过两个层级的途中可以拖动旋转。
+想贴着风扇观察，可以先右键点一下轴心，再转动或拆开显卡。镜头会跟随选中的位置。卷芯、弯曲的线缆和贴片胶膜展开时，也能跟随表面的一点。转到背面时，前面的部件可能会挡住它。右键单击空白处会退回原倍率并保留转角，R 会恢复整幅构图。这个动作在部件内可用，穿过两个层级的途中可以拖动旋转。
 
 按 P 会用当前长宽比重新渲染一张长边 3840 像素的 PNG，采用 16 次采样。16∶9 屏幕可得到 3840 × 2160 的壁纸。构图停稳时，地址会记录当前部件、拆解位置、转角、倍率和平移。收藏地址或刷新即可回到这里。在另一台机器上打开时，保留井号后面的部分即可。
 
@@ -36,7 +36,9 @@
 
 按 Shift + A，跟着镜头从整机钻进显卡，直到看见晶体管，再回到原点。一次循环约 2 分 15 秒。按 A 可以从当前部件开始看完整巡游，经过所有分支，整圈约 17 分半。也可以直接打开[短片](Strata.html#film)或[完整巡游](Strata.html#tour)。
 
-放映中按 A 或空格可暂停，再按一次继续。用鼠标或手指拖动就可以拿回镜头，即使正从一个尺度穿到下一个尺度也可以转动、调焦距、滚动前后看、按 P 保存。松手后按空格走完剩下的一段。刷新会恢复停下时的构图。
+放映中按 A 或空格可暂停，再按一次继续。放映、慢转和全屏观看时，停下的鼠标指针会自动隐去，移动鼠标就能重新看见。用鼠标或手指拖动就可以拿回镜头，即使正从一个尺度穿到下一个尺度也可以转动、调焦距、滚动前后看、按 P 保存。松手后按空格走完剩下的一段。刷新会恢复停下时的构图。
+
+影片文件 [Strata-4K60.mp4](Film/Strata-4K60.mp4) 可以在普通播放器里循环播放。3840 × 2160，60 帧每秒，共 8,077 帧。无音轨和字幕。需要拖动或变换视角时，打开上面的互动短片即可。
 
 ## 壁纸
 
@@ -61,6 +63,7 @@
 - 封装和芯片参考 [ASE 覆晶封装](https://ase.aseglobal.com/flip-chip-packaging/)、[IEEE 互连结构](https://web.stanford.edu/class/ee311/NOTES/Interconnect_Havemann.pdf#page=4) 和 [Berkeley FinFET](https://www2.eecs.berkeley.edu/Pubs/TechRpts/2018/Archive/EECS-2018-148.pdf#page=20)。散热器参考 [Celsia 热管剖面](https://celsiainc.com/wp-content/uploads/2017/05/Celsia-Datasheet-Heat-Pipe.pdf#page=1)。
 - 存储器结构参考 [TechInsights 的三星 GDDR7 分析](https://www.techinsights.com/blog/samsung-8gb-gddr7-k4v80165zc-floorplan-analysis)、[Micron GDDR7 封装](https://assets.micron.com/adobe/assets/urn%3Aaaid%3Aaem%3A087330f6-6d71-4575-b622-cb10f20cdaf0/original/as/gddr7-product-brief.pdf#page=2) 和 [Kioxia 三维闪存](https://www.kioxia.com/en-jp/business/news/2020/20200131-1.html)。
 - 整机参考 [Fractal Terra Jade](https://www.fractal-design.com/products/cases/terra-series/terra/terra-jade/)、[ROG Strix B850-I](https://rog.asus.com/uk/motherboards/rog-strix/rog-strix-b850-i-gaming-wifi/)、[Ryzen 7 9700X](https://www.amd.com/en/products/processors/desktops/ryzen/9000-series/amd-ryzen-7-9700x.html)、[AM5 插座图纸](https://static.deren.com/static/lib/ueditor/1.4.3/net/upload/file/20240711/6385628836295613387284466.pdf#page=1)、[Corsair 内存外形尺寸](https://help.corsair.com/hc/en-us/articles/34381966388881-RAM-Memory-Module-Dimensions) 和 [NH-L12Sx77](https://aphnetworks.com/reviews/noctua-nh-l12sx77/2)。
+- 闪存裸片背面的贴片胶膜参考 [SK hynix 封装工艺](https://news.skhynix.com/en/semiconductor-back-end-process-episode-6-conventional-packages/)和 [LG Chem 的 DAF 资料](https://www.lgchem.com/product-detail/daf?lang=en_US)。片中把已粘合的薄膜单独展开，展示它的位置和厚度关系。卷起的轨迹是为观看设计的。
 - USB 线屏蔽结构参考 [USB-IF 线缆规范](https://usb.org/sites/default/files/CabConn_3_0_Compliance_Document_20101020.pdf#page=20)。
 - 电源参考 [Corsair SF750](https://www.corsair.com/ww/en/explorer/diy-builder/power-supply-units/sf750sf850sf1000-platinum-atx-31-everything-you-need-to-know/)、[HardZone 拆机](https://hardzone.es/reviews/fuentes-alimentacion/corsair-sf750/)、[Cybenetics 元件清单](https://gzhls.at/blob/ldb/5/b/7/9/9f5d5e7b69bf59554912b639afe463ea63c4.pdf#page=4) 和 [Nichicon 铝电解电容结构](https://www.nichicon.co.jp/english/products/pdf/aluminum-e.pdf#page=4)。
 
@@ -76,6 +79,7 @@ node tools/turntable.mjs
 node tools/anchor.mjs
 node tools/touch.mjs
 node tools/cinema.mjs
+node tools/save.mjs
 SIZE=1280x800,390x844,1680x720 node tools/forest.mjs
 SIZE=416x260,222x444,650x280 node tools/seams.mjs
 SPIN=1 node tools/profile.mjs computer card mainboard

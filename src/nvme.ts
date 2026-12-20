@@ -138,6 +138,7 @@ function label(){
   const ink=finish(0xffffff,.483,.301,.883);ink.map=image
   const paper=new T.PlaneGeometry(w,h,s,1)
   const back=paper.clone()
+  for(const geometry of [paper,back])(geometry.attributes.position as T.BufferAttribute).setUsage(T.DynamicDrawUsage)
   const front=part(g,paper,ink),rear=part(g,back,liner)
   rear.position.z=-.078
   liner.side=T.BackSide
