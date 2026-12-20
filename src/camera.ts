@@ -176,6 +176,17 @@ export function compose(node:Study,progress:number,aspect:number,orbit=new Orbit
     span*=1+w
   }
   rotation.multiply(orbit.q)
+  // Raise the fill as a die or thin board presents its edge to the lens.
+  let reflector=0
+  if(shot.edgeLight||shot.reflector){
+    const facing=node.body.getWorldQuaternion(new T.Quaternion()).invert().multiply(rotation)
+    const cosine=Math.abs(1-2*(facing.x**2+facing.y**2))
+    const underside=2*(facing.w*facing.x-facing.y*facing.z)
+    reflector=smooth(.57,.956,underside)*(shot.reflector??0)
+    const gain=(1-smooth(.014,.162,cosine))*(shot.edgeLight??0)+.251*reflector
+    shot.exposure=(shot.exposure??.87)*(1+gain)
+    shot.diffuse=Math.max(shot.diffuse??0,Math.min(1,gain))
+  }
   if(node.clearance){
     const local=node.body.getWorldQuaternion(new T.Quaternion()).invert().multiply(rotation)
     node.clearance(new T.Vector3(0,0,1).applyQuaternion(local),span/node.body.getWorldScale(new T.Vector3()).x,progress)
@@ -192,6 +203,6 @@ export function compose(node:Study,progress:number,aspect:number,orbit=new Orbit
     }
   }
   return {focus,rotation,span,zoom:orbit.zoom,pan:orbit.pan.clone(),
-    rack:shot.rack??0,bounce:Math.max(shot.bounce??0,reverse*.246),diffuse:Math.max(shot.diffuse??0,reverse*.866),
+    reflector,rack:shot.rack??0,bounce:Math.max(shot.bounce??0,reverse*.246),diffuse:Math.max(shot.diffuse??0,reverse*.866),
     exposure:shot.exposure??.87,tint:new T.Vector3(...(shot.tint??[0,0,0])),opening:progress}
 }

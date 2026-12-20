@@ -1,5 +1,5 @@
 import {launch} from './browser.mjs'
-import {mkdir} from 'node:fs/promises'
+import {mkdir,readFile} from 'node:fs/promises'
 import {resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import assert from 'node:assert/strict'
@@ -43,6 +43,15 @@ try{
  await drag(282,280,687,280)
  assert.equal(await settle('card',0),'card/0')
  await shot('360')
+ const identical=async key=>assert.ok((await readFile(dir+'/orbit-front.png')).equals(await readFile(dir+'/orbit-'+key+'.png')),'returned camera differs on '+key)
+ await identical('360')
+ // Cross both poles, release and re-grip, then complete the revolution.
+ await drag(516,100,516,505)
+ assert.match(await settle('card',0),/^card\/0\/-?1,0,0,0,1,0,0$/)
+ await drag(516,100,516,505)
+ assert.equal(await settle('card',0),'card/0')
+ await shot('pitch')
+ await identical('pitch')
  // Keep the axis selected at the start even if the swipe curves.
  await page.evaluate(()=>{
    const canvas=document.querySelector('canvas')
@@ -69,8 +78,12 @@ try{
  await page.keyboard.up('Control')
  // The two signs at exactly 180 degrees represent the same orientation.
  assert.match(await settle('card',0),/^card\/0\/0,0,-?1,0,1,0,0$/)
- await page.keyboard.press('r')
+ await page.keyboard.down('Control')
+ await drag(217,310,622,310)
+ await page.keyboard.up('Control')
  assert.equal(await settle('card',0),'card/0')
+ await shot('roll')
+ await identical('roll')
  await drag(455,211,378,392)
  const tilt=await settle('card',0)
  assert.notEqual(tilt,'card/0')

@@ -122,7 +122,7 @@ function card(){
   }
   batch(g);batch(buried)
   g.add(buried)
-  return {g,buried}
+  return g
 }
 
 function panel(s:T.Shape,p:number[][]){
@@ -232,7 +232,7 @@ function armour(front:boolean){
 const sites=bank.flatMap(x=>[1,-1].map(side=>({x,side})))
 export function dimm(){
   const node=study('dimm','Vengeance DDR5')
-  const {g:pcb,buried}=card(),shell=armour(true),rear=armour(false)
+  const pcb=card(),shell=armour(true),rear=armour(false)
   node.body.add(pcb,shell,rear)
   const chip=dram(),master=attach(node,chip)
   const mould=group()
@@ -245,7 +245,6 @@ export function dimm(){
     ...parts.map(o=>envelope(o,[7.54,11.04,1.18],[0,0,.544]))]
   node.frame=(t,portrait)=>{
     const a=smooth(.013,.797,t),b=smooth(.207,1,t)
-    buried.visible=t>.001
     const gap=56.52+portrait*37.121
     shell.position.set(13.618*a,0,gap*a)
     rear.position.set(-13.618*a,0,-gap*a)
@@ -254,7 +253,6 @@ export function dimm(){
       o.position.set(x+side*3.376*b,1.135+b*(i%4===0?2.881:-1.237),side*(.647+b*(24.441+portrait*15.121)))
       o.rotation.y=(side<0?tau/2:0)-.17*b
       o.rotation.x=-side*.36*b
-      o.visible=t>.001
     }
     return {az:-26-4*b+portrait*(12+15*b),el:23+28*a+11*portrait*b,bank:10-25*a+portrait*(63-55*a),
       fill:.839+.034*a,exposure:1.35+.077*b,tint:[.231,.119,.037]}

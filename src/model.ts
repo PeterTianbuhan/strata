@@ -8,6 +8,8 @@ export interface Shot {
   bank: number
   fill: number
   rearFill?:number
+  edgeLight?:number
+  reflector?:number
   tint?: Vec
   exposure?: number
   diffuse?: number

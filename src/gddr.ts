@@ -65,13 +65,18 @@ function substrate(){
       disc(g,M.nickel,.081,.042,(j-14)*.436,d*5.339,1.536,12)
     }
   }
+  for(const [x,y] of pinout())disc(g,pad,.21,.031,x,y,1.187,16)
   return batch(g)
+}
+function* pinout(){
+  for(let i=0;i<19;i++)for(let j=0;j<14;j++){
+    yield [(i-9)*pitch,(j-6.5)*pitch+(j>6?.427:-.427)] as const
+  }
 }
 function grid(){
   const g=group()
-  for(let i=0;i<19;i++)for(let j=0;j<14;j++){
-    const x=(i-9)*pitch,y=(j-6.5)*pitch+(j>6?.427:-.427)
-    disc(g,pad,.21,.031,x,y,1.187,16)
+  for(const [x,y] of pinout()){
+    disc(g,M.solder,.097,.037,x,y,1.177,12,.132)
     const ball=orb(g,M.solder,.207,x,y,1.027,12)
     ball.scale.z=.813
   }

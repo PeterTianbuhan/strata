@@ -8,7 +8,7 @@
 
 ## 怎么走
 
-先往下滚一点，再拖动画面。停在半路时也能把零件转过来看。拆到尽头，移到零件上会有微弱的补光，点一下就能靠近。反向滚回起点，松开滚轮再往上滚一次，就会退回上一层。
+先往下滚一点，再拖动画面。点击后自动拆开时，按住画面就能停在半路，把零件转过来看。拆到尽头，移到零件上会有微弱的补光，点一下就能靠近。反向滚回起点，松开滚轮再往上滚一次，就会退回上一层。
 
 想从整台电脑开始，可以在显卡合着时按一次 Esc，等视角拉远后按 Home。打开本地文件后，把地址最后一个井号及其后的内容换成 `#computer/0` 也行。
 
@@ -69,6 +69,7 @@
 - 显卡外形和电路板参考 [KitGuru](https://www.kitguru.net/components/graphic-cards/dominic-moass/nvidia-rtx-5070-review/all/1/)、[LanOC](https://lanoc.org/review/video-cards/nvidia-rtx-5070-founders-edition?showall=1)、[ComputerBase](https://www.computerbase.de/artikel/grafikkarten/nvidia-geforce-rtx-5070-test.91530/) 和[快科技](https://m.mydrivers.com/newsview/1033848_all.html)的 RTX 5070 Founders Edition 照片。
 - 风扇电机背面的元件布局参考[一块风扇控制板](https://commons.wikimedia.org/wiki/File:Fan_Motor_PCB.jpg)。从硅基底背面望见的纹理受[红外背面成像](https://www.bunniestudios.com/blog/2023/infra-red-in-situ-iris-inspection-of-silicon/)启发，用正面几何的投影和假色表现。
 - 封装和芯片参考 [ASE 覆晶封装](https://ase.aseglobal.com/flip-chip-packaging/)、[IEEE 互连结构](https://web.stanford.edu/class/ee311/NOTES/Interconnect_Havemann.pdf#page=4) 和 [Berkeley FinFET](https://www2.eecs.berkeley.edu/Pubs/TechRpts/2018/Archive/EECS-2018-148.pdf#page=20)。散热器参考 [Celsia 热管剖面](https://celsiainc.com/wp-content/uploads/2017/05/Celsia-Datasheet-Heat-Pipe.pdf#page=1)。
+- 焊球和焊盘的连接参考 [TI 的 BGA 封装剖面](https://www.ti.com/lit/wp/ssyz015b/ssyz015b.pdf#page=10)。焊球拆开后可以看到留在基板上的接点。各类封装的引脚网格和走线经过简化。
 - 存储器结构参考 [TechInsights 的三星 GDDR7 分析](https://www.techinsights.com/blog/samsung-8gb-gddr7-k4v80165zc-floorplan-analysis)、[Micron GDDR7 封装](https://assets.micron.com/adobe/assets/urn%3Aaaid%3Aaem%3A087330f6-6d71-4575-b622-cb10f20cdaf0/original/as/gddr7-product-brief.pdf#page=2) 和 [Kioxia 三维闪存](https://www.kioxia.com/en-jp/business/news/2020/20200131-1.html)。
 - 整机参考 [Fractal Terra Jade](https://www.fractal-design.com/products/cases/terra-series/terra/terra-jade/)、[ROG Strix B850-I](https://rog.asus.com/uk/motherboards/rog-strix/rog-strix-b850-i-gaming-wifi/)、[Ryzen 7 9700X](https://www.amd.com/en/products/processors/desktops/ryzen/9000-series/amd-ryzen-7-9700x.html)、[AM5 插座图纸](https://static.deren.com/static/lib/ueditor/1.4.3/net/upload/file/20240711/6385628836295613387284466.pdf#page=1)、[Corsair 内存外形尺寸](https://help.corsair.com/hc/en-us/articles/34381966388881-RAM-Memory-Module-Dimensions) 和 [NH-L12Sx77](https://aphnetworks.com/reviews/noctua-nh-l12sx77/2)。
 - 闪存裸片背面的贴片胶膜参考 [SK hynix 封装工艺](https://news.skhynix.com/en/semiconductor-back-end-process-episode-6-conventional-packages/)和 [LG Chem 的 DAF 资料](https://www.lgchem.com/product-detail/daf?lang=en_US)。片中把已粘合的薄膜单独展开，展示它的位置和厚度关系。卷起的轨迹是为观看设计的。
@@ -90,6 +91,7 @@ node tools/cinema.mjs
 node tools/save.mjs
 SIZE=1280x800,390x844,1680x720 node tools/forest.mjs
 SIZE=416x260,222x444,650x280 node tools/seams.mjs
+STEP=12 node tools/visibility.mjs
 SPIN=1 node tools/profile.mjs computer card mainboard
 ```
 
@@ -115,7 +117,7 @@ LONG=1 node tools/proof.mjs
 node tools/motion.mjs
 REEL=orbit STEP=.05 node tools/proof.mjs
 node tools/loop.mjs
-STEP=12 SIZE=240x135,120x220 node tools/orbits.mjs
+LIGHT=1 STEP=12 SIZE=240x135,120x220 node tools/orbits.mjs
 PASSAGES=1 STEP=15 POSES=.308,.51,.719 SIZE=228x132,126x249 node tools/orbits.mjs
 SAMPLES=10 MBIT=56 node tools/film.mjs
 FRAMES=8077 LOOP=1 node tools/film-check.mjs

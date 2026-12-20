@@ -203,7 +203,7 @@ export function shroud() {
     carrier.position.z=43*b+72*rise+73*spread
     
     frame.position.z=-45*b-88*rise-102*spread
-    return {az:-26-(15+22*wide)*a+portrait*a*32+26*sweep,el:18+(41-46*wide)*b+11*sweep,bank:(3-32*b+26*spread)*(1-portrait)+portrait*(66-71*smooth(.081,.654,t)),fill:.861+.038*portrait,exposure:.97+.163*b}
+    return {az:-26-(15+22*wide)*a+portrait*a*32+26*sweep,el:18+(41-46*wide)*b+11*sweep,bank:(3-32*b+26*spread)*(1-portrait)+portrait*(66-71*smooth(.081,.654,t)),fill:.861+.038*portrait,reflector:1.02,exposure:.97+.163*b}
   }
   return node
 }

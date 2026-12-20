@@ -97,7 +97,10 @@ function mould(){
       disc(g,M.black,.639,.077,u*19.64,d*20.96,5.184,16)
     }
   }
-  for(const [x,y] of lands)disc(g,M.black,.319,.052,x,y,2.637,9)
+  for(const [x,y] of lands){
+    disc(g,M.black,.319,.052,x,y,2.637,9)
+    disc(g,M.gold,.284,.098,x,y,1.321,10)
+  }
   mark(g,'AM5',4.131,1.191,12.296,21.213,5.196,'#898885',500,true)
   return batch(g)
 }
@@ -106,7 +109,7 @@ function balls(){
   const g=group()
   for(const [x,y] of lands){
     orb(g,M.solder,.281,x,y,1.092,8)
-    disc(g,M.gold,.284,.098,x,y,1.321,10)
+    disc(g,M.solder,.129,.051,x,y,1.346,10,.162)
   }
   return batch(g)
 }
@@ -193,8 +196,7 @@ export function socket(){
     lever.position.copy(base.position)
     lever.position.y-=24.314;lever.position.z+=4.842
     lever.rotation.set(1.817*swing-1.25*shift,0,-.068*unlatch,'ZXY')
-    pins.visible=open>.71
-    solder.visible=shift>.001
+    pins.visible=solder.visible=open>.71
   }
   node.frame=(t,portrait)=>{
     const a=smooth(.011,.756,t),b=smooth(.266,1,t)

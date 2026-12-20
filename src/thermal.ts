@@ -147,9 +147,10 @@ function tubes(){
   node.frame=(t,portrait)=>{
     const s=smooth(.0,.84,t),a=smooth(.21,.966,t)
     const k=smooth(0,.35,t)
-    outside.position.z=-27*k-73*smooth(.36,.76,t)
+    // Keep the neighbouring pipes moving away through the far plane.
+    // A fixed cut is visible when the viewer rotates behind the section.
+    outside.position.z=-27*k-73*smooth(.36,.76,t)-436*smooth(.568,.998,t)
     outside.position.y=-34*smooth(.24,.93,t)
-    outside.visible=t<.85
     const dz=11.3*a+35*smooth(.44,.87,t)
     lid.position.set(-.866*dz,.5*dz,0)
     pores.visible=t>.186

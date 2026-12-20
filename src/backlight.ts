@@ -45,7 +45,7 @@ export function backlight(root:T.Object3D,slab:T.Mesh,split:number,spread:number
   throughSilicon(slab,mask,w,h,depth,spread)
 }
 
-export function throughSilicon(slab:T.Mesh,mask:T.Texture,w:number,h:number,depth:number,spread:number){
+export function throughSilicon(slab:T.Mesh,mask:T.Texture,w:number,h:number,depth:number,spread:number,reversed=false){
   const base=slab.material as T.MeshStandardMaterial
   const film=base.clone()
   slab.material=film
@@ -53,19 +53,35 @@ export function throughSilicon(slab:T.Mesh,mask:T.Texture,w:number,h:number,dept
   film.onBeforeCompile=function(shader,renderer){
     base.onBeforeCompile.call(this,shader,renderer)
     shader.uniforms.buriedLayer={value:mask}
+    // For face-down chips, map the sample back through the 180° Y rotation.
+    shader.uniforms.dieOrientation={value:reversed?-1:1}
     shader.uniforms.section={value:new T.Vector4(w,h,depth,spread)}
-    shader.vertexShader=`varying vec3 inspectRay;
+    shader.vertexShader=`uniform float dieOrientation;
+      varying vec3 inspectRay;
       varying vec3 inspectPatch;
     `+shader.vertexShader.replace('#include <project_vertex>',`
       #include <project_vertex>
-      inspectPatch=vec3(position.xy, -normal.z);
-      inspectRay=normalize(-mvPosition.xyz*mat3(modelViewMatrix));
+      vec3 flip=vec3(dieOrientation,1.,dieOrientation);
+      inspectPatch=vec3(position.xy, -normal.z)*flip;
+      inspectRay=normalize(-mvPosition.xyz*mat3(modelViewMatrix))*flip;
     `)
     shader.fragmentShader=`varying vec3 inspectRay;
       varying vec3 inspectPatch;
       uniform sampler2D buriedLayer;
       uniform vec4 section;
     `+shader.fragmentShader.replace('#include <opaque_fragment>',`
+      // Narrow polished wall of a diced wafer. A broad reflection and a
+      // smaller strip run along the actual bevel as it turns edge-on.
+      if(section.z<.08&&abs(inspectPatch.z)<.985){
+        vec3 sideView=normalize(inspectRay);
+        vec2 st=inspectPatch.xy/section.xy;
+        float trace=dot(st,vec2(.87,-.633))+.203*(sideView.x+sideView.y);
+        float lobe=.148+.721*exp(-15.*trace*trace);
+        float line=exp(-143.*(trace-.46)*(trace-.46));
+        vec3 tint=.68+.317*cos(trace*5.68+vec3(3.71,1.431,.313));
+        float bevel=1.-smoothstep(.076,.985,abs(inspectPatch.z));
+        outgoingLight+=bevel*(tint*lobe+line*vec3(.69,.421,.142));
+      }
       if(inspectPatch.z>.12){
         vec3 ray=normalize(inspectRay);
         vec2 slope=-ray.xy*inversesqrt(11.91-dot(ray.xy,ray.xy));

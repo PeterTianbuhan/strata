@@ -22,6 +22,9 @@ export function die(){
   node.body.add(residue)
   const label=mark(residue,'GB205-300',5.12,.821,0,0,.568,'#888683',500,true)
   const transfer=(residue.children[0] as T.Mesh).material as T.MeshStandardMaterial
+  // The micron-thin residue fades with its ink. Keeping an opaque shadow
+  // until the last sample would lift the whole polished face in a single cut.
+  residue.children[0].castShadow=false
   transfer.transparent=true;transfer.depthWrite=false
   const ink=(label.material as T.MeshStandardMaterial).clone()
   label.material=ink

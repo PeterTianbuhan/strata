@@ -233,7 +233,7 @@ export class Studio {
       }
     }
   }
-  render(focus:T.Vector3,span:number,opening:number) {
+  render(focus:T.Vector3,span:number,opening:number,reflector=0) {
     const {key,camera:cam,renderer:gl}=this
     const u=this.quad.material.uniforms
     key.position.set(-.73,.96,1.38).multiplyScalar(span*1.55).add(focus)
@@ -256,8 +256,9 @@ export class Studio {
       key.position.x+=Math.cos(3*theta)*span*.115
       key.position.y+=Math.sin(3*theta)*span*.115
     }
-    this.fill.position.set(.63,.82,1.54).applyQuaternion(cam.quaternion)
-    this.fill.intensity=.25+.34*u.bounce.value+1.2*T.MathUtils.smoothstep(-this.fill.position.z,-.82,.94)
+    const low=Math.min(1,reflector)
+    this.fill.position.set(.63-.195*low,.82-.414*low,1.54).applyQuaternion(cam.quaternion)
+    this.fill.intensity=.25+.34*u.bounce.value+reflector*2.31+1.2*T.MathUtils.smoothstep(-this.fill.position.z,-.82,.94)
     key.target.position.copy(focus)
     const sh=key.shadow.camera
     const w=span*Math.max(.88,cam.aspect*.64)

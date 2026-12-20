@@ -177,7 +177,7 @@ export function bareBoard(){
       layers[i].position.z=.707-i*.355+(2-i)*(34+18*portrait)*smooth(.037*i,.8+.05*i,t)
     }
     detail.position.z=layers[0].position.z-.724
-    return {az:-29-14*a+34*a*portrait,el:17+45*a,bank:-2-19*a+portrait*(43-29*a),fill:.804+.06*portrait,exposure:1.02,tint:[.31,.05,0]}
+    return {az:-29-14*a+34*a*portrait,el:17+45*a,bank:-2-19*a+portrait*(43-29*a),fill:.804+.06*portrait,edgeLight:1.175*(1-smooth(.08,.59,t)),exposure:1.02,tint:[.31,.05,0]}
   }
   return node
 }

@@ -135,6 +135,9 @@ function braces(p:Parent,noctua:boolean){
     }
   }
   disc(p,m,r,1.772,0,0,-5.738,96)
+  const lip=(noctua?22.684:20.453)-2.347
+  lathe(p,m,[[lip-.247,-4.863],[lip,-4.863],[lip,-3.653],
+    [lip-.042,-3.611],[lip-.247,-3.611],[lip-.247,-4.863]],0,0,0,122)
   const label=group(p)
   label.rotation.x=tau/2
   disc(label,noctua?auburn:M.black,r-2.018,.314,0,0,6.661,112)

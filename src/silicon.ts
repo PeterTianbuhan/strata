@@ -85,16 +85,20 @@ function substrate(){
       disc(edge,M.gold,.123,.086,x,14.31,2.6,8)
     }
   }
+  for(const [x,y] of pinout())disc(g,M.gold,.316,.095,x,y,1.54,10)
   return batch(g)
+}
+function* pinout(){
+  for(let i=0;i<matrix;i++)for(let j=0;j<matrix;j++){
+    if(hasLand(i,j))yield [(i-17)*pitch,(j-17)*pitch] as const
+  }
 }
 function joints(){
   const g=group()
-  for(let i=0;i<matrix;i++)for(let j=0;j<matrix;j++){
-    if(!hasLand(i,j))continue
-    const x=(i-17)*pitch,y=(j-17)*pitch
+  for(const [x,y] of pinout()){
     const ball=orb(g,M.steel,.383,x,y,1.216,12)
     ball.scale.z=.954
-    disc(g,M.gold,.316,.095,x,y,1.54,10)
+    disc(g,M.steel,.177,.084,x,y,1.541,10,.241)
   }
   return batch(g)
 }

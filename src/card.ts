@@ -52,7 +52,7 @@ function rig(node:Study,shell:Study['body'],back:Study['body'],sink:Study['body'
     return {az:-27-18*a+(37*portrait-19*wide)*a+26*sweep,el:9.67+48*a-42*wide*a+14*sweep,
       bank:(6.24-36.41*a+wide*(28*a-5))*(1-portrait)+portrait*(68-73*smooth(.081,.629,t)),
       fill:.841+.028*a+portrait*.036,
-      exposure:.78+.183*a}
+      reflector:1.17*(1-smooth(.197,.658,t)),exposure:.78+.183*a}
   }
   node.frame(0,0)
   return node

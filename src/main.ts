@@ -58,7 +58,11 @@ function takeOver(catchMove=false){
   const caught=catchMove&&!!cross&&!cross.held
   if(caught)cross!.held=true
   if(cross)cross.edit=undefined
-  if(!spin&&!screening&&!caught)return false
+  // A stationary press can turn into a long-press pivot. Freeze an
+  // ordinary opening at pointer-down too, so that surface cannot slip away.
+  const stopped=catchMove&&!!glide
+  if(stopped){glide=null;target=p}
+  if(!spin&&!screening&&!caught&&!stopped)return false
   spin=screening=null
   revealPointer()
   aim.copy(orbit)

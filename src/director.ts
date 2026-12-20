@@ -20,7 +20,7 @@ function interpolate(a:View,b:View,t:number):View {
     span, zoom:lerp(a.zoom,b.zoom,t),pan:a.pan.clone().lerp(b.pan,t),
     focus:a.focus.clone().lerp(b.focus,travel),rotation:a.rotation.clone().slerp(b.rotation,turn),
     tint:a.tint.clone().lerp(b.tint,t),exposure:lerp(a.exposure,b.exposure,t),
-    rack:lerp(a.rack,b.rack,t),bounce:lerp(a.bounce,b.bounce,t),diffuse:lerp(a.diffuse,b.diffuse,t),opening:lerp(a.opening,b.opening,t)
+    reflector:lerp(a.reflector,b.reflector,t),rack:lerp(a.rack,b.rack,t),bounce:lerp(a.bounce,b.bounce,t),diffuse:lerp(a.diffuse,b.diffuse,t),opening:lerp(a.opening,b.opening,t)
   }
 }
 
@@ -98,7 +98,7 @@ export class Director {
     quad.material.uniforms.bounce.value=view.bounce
     quad.material.uniforms.tint.value=view.tint
     this.spot.intensity=this.spotGain*view.span*view.span*.038
-    this.studio.render(view.focus,view.span,view.opening)
+    this.studio.render(view.focus,view.span,view.opening,view.reflector)
   }
   draw(progress:number,orbit?:Orbit) {
     this.paint(compose(this.current,progress,this.aspect,orbit))

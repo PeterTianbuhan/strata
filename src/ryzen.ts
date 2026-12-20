@@ -210,7 +210,8 @@ function chiplet(type:'cores'|'ports'){
   const cols=Math.floor(d.w/.28),rows=Math.floor(d.h/.28)
   for(let i=0;i<cols;i++)for(let j=0;j<rows;j++){
     const x=(i-(cols-1)*.5)*.28,y=(j-(rows-1)*.5)*.28
-    disc(bga,M.gold,.103,.034,x,y,-.236,8)
+    disc(g,M.gold,.103,.034,x,y,-.236,8)
+    disc(bga,M.solder,.094,.029,x,y,-.261,8,.087)
     disc(bga,M.solder,.087,.141,x,y,-.322,10)
   }
   batch(bga);batch(g)

@@ -101,6 +101,10 @@ export function fan(id:string){
   const node=study(id,'轴流风扇')
   const base=group(node.body)
   disc(base,M.carbon,16.4,1.44,0,0,-5.86,96)
+  // Non-contact dust lip inside the bell. At a grazing angle it closes the
+  // line of sight into the unlit space behind the controller.
+  lathe(base,M.carbon,[[14.061,-5.154],[14.278,-5.154],[14.278,-3.897],
+    [14.23,-3.834],[14.061,-3.834],[14.061,-5.154]],0,0,0,104)
   disc(base,M.pewter,4.02,1.15,0,0,-5.12)
   for(let i=0;i<3;i++){
     const arm=group(base)

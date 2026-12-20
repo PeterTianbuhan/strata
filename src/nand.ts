@@ -4,6 +4,7 @@ import {batch,box,disc,group,orb,pipe,plate,rectangle,random,sheet,smooth} from 
 import {metal as M,finish,etching,mark} from './surfaces'
 import {flashStack} from './flash'
 import {throughSilicon} from './backlight'
+import {land} from './lands'
 
 const seal=finish(0x232224,.491,.292,1.272)
 const resin=finish(0x162522,.414,.439,.728)
@@ -64,6 +65,9 @@ function mask(){
       float wave=dot(normalize(vViewPosition),vec3(.74,.432,.116))+.638*vMapUv.x-.248*vMapUv.y;
       vec3 scatter=.5+.48*cos(6.283185*(wave+.141*diffuseColor.r)+vec3(.29,2.47,4.52));
       outgoingLight+=scatter*(.043+.54*diffuseColor.g+.22*diffuseColor.r);
+      float skim=1.-smoothstep(.013,.179,abs(dot(normalize(vViewPosition),normal)));
+      vec3 rim=.111+.103*cos(vec3(4.14,2.61,.173)+6.283185*wave);
+      outgoingLight+=skim*(rim+.063)/(1.+5.*max(max(outgoingLight.r,outgoingLight.g),outgoingLight.b));
       #include <opaque_fragment>
     `)
   }
@@ -172,7 +176,7 @@ function chip(){
     const pulse=smooth(.027,.51,t)*(1-smooth(.518,.834,t))
     spot.position.z=-.416+.069*a
     return {az:-27+58*a,el:29+19*pulse-4*b,bank:65+2*b-portrait*(59-7*b),
-      fill:.829+.106*b+.77*pulse,rearFill:.984,exposure:1.021+.11*a,tint:[.18,.037,.23]}
+      fill:.829+.106*b+.77*pulse,rearFill:.984,edgeLight:.246*(1-smooth(.22,.79,t)),exposure:1.021+.11*a,tint:[.18,.037,.23]}
   }
   return node
 }
@@ -192,17 +196,21 @@ export function cap(){
   }
   return batch(g)
 }
-export function joints(light=false){
-  const g=group()
+function* pinout(){
   for(let i=-5;i<=5;i++)for(let j=-7;j<=7;j++){
     if(i===0&&Math.abs(j)<=2&&j!==0)continue
     if(Math.abs(i)===5&&Math.abs(j)===7)continue
-    const x=i*1.111,y=j*1.073
+    yield [i*1.111,j*1.073] as const
+  }
+}
+export function joints(light=false){
+  const g=group()
+  for(const [x,y] of pinout()){
     if(light)disc(g,M.gold,.244,.294,x,y,.18,8)
     else{
       const ball=orb(g,M.solder,.266,x,y,.184,12)
       ball.scale.z=.7
-      disc(g,foil,.274,.04,x,y,.363,18)
+      disc(g,M.solder,.143,.046,x,y,.347,16,.174)
     }
   }
   return batch(g)
@@ -244,6 +252,7 @@ export function nand(){
   const die=attach(node,chip())
   const base=group(node.body)
   box(base,resin,14.016,17.961,.182,0,0,.463,.036)
+  for(const [x,y] of pinout())land(base,foil,x,y,.363,.274,.04,18)
   for(const y of fingers)for(const d of [-1,1]){
     box(base,M.gold,.564,.146,.041,6.53*d,y,.561,.014)
     box(base,foil,3.733,.056,.029,4.366*d,y,.558)
@@ -267,7 +276,7 @@ export function nand(){
     wires.rotation.y=-.264*c
     base.position.set(-6.797*b,0,-10.971*b-2.94*portrait*b)
     solder.position.set(-9.181*b,0,-24.883*a-9.76*portrait*b)
-    deck.visible=wires.visible=die.visible=base.visible=t>.002
+    deck.visible=wires.visible=die.visible=t>.002
     return {az:-24-32*b+49*portrait*b,el:13+13*b+43*portrait*b,bank:61-75*a-portrait*(62-72*b),
       fill:.819+.042*a,exposure:1.137+.073*b,diffuse:.28,tint:[.183,.074,.173]}
   }

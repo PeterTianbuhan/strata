@@ -18,6 +18,7 @@ try {
   const [width,height]=size.split('x').map(Number)
   const page=await browser.newPage({viewport:{width,height}})
   page.on('pageerror',e=>errors.push(e.message))
+  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,256))})
   await page.goto(pathToFileURL(resolve('output/capture/index.html')).href)
   await page.waitForSelector('canvas[data-ready=yes]')
   const rows=[]
@@ -27,13 +28,15 @@ try {
     return moving?all.flatMap(s=>s.branches.map(c=>s.id+'~'+c.id)):all.map(s=>s.id)
   },!!env.PASSAGES)
   for(const id of subjects.length?subjects:nodes){
-   const views=await page.evaluate(({id,poses,step})=>{
+   const views=await page.evaluate(({id,poses,step,light})=>{
     const {studio,draw,director,feature}=window
     const orbit=feature.sample(0).orbit
     orbit.zoom=1;orbit.pan.set(0,0)
     const {renderer,target}=studio,w=target.width,h=target.height
     const src=target.texture.type===1016?new Uint16Array(w*h*4):new Uint8Array(w*h*4)
     const views=[]
+    const gl=renderer.getContext()
+    const color=light?new Uint8Array(w*h*4):undefined
     for(const p of poses)for(const axis of [0,1]){
      let prev=null
      for(let angle=0;angle<=360;angle+=step){
@@ -51,7 +54,8 @@ try {
       }else draw(p,spec)
       if(renderer.getContext().isContextLost())throw Error('Lost WebGL during '+spec)
       renderer.readRenderTargetPixels(target,0,0,w,h,src)
-      let count=0,edges=0,xsum=0,ysum=0,diff=0
+      if(color)gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,color)
+      let count=0,edges=0,xsum=0,ysum=0,diff=0,peak=0,luma=0,glints=0
       const data=new Uint8Array(w*h)
       for(let j=0;j<w*h;j++){
         const on=src[4*j+3]?1:0
@@ -60,17 +64,24 @@ try {
         if(!on)continue
         const x=j%w,y=Math.floor(j/w)
         count++;xsum+=x;ysum+=y
+        if(color){
+          const i=j*4,c=Math.max(color[i],color[i+1],color[i+2])
+          luma+=.2126*color[i]+.7152*color[i+1]+.0722*color[i+2]
+          peak=Math.max(peak,c)
+          if(c>84)glints++
+        }
         if(x===0||x===w-1||y===0||y===h-1)edges++
       }
       prev=data
       const r=x=>+x.toFixed(5)
-      views.push({id,p,axis,angle,ratio:r(count/w/h),delta:r(diff/w/h),cx:r(xsum/w/(count||1)),cy:r(ysum/h/(count||1)),edges})
+      views.push({id,p,axis,angle,ratio:r(count/w/h),delta:r(diff/w/h),cx:r(xsum/w/(count||1)),cy:r(ysum/h/(count||1)),edges,
+        ...(color?{peak,mean:Math.round(luma/(count||1)*10)/10,bright:r(glints/w/h)}:{})})
      }
     }
     return views
-   },{id,poses,step})
+   },{id,poses,step,light:!!env.LIGHT})
    rows.push(...views)
-   const blank=views.filter(t=>t.ratio===0)
+   const blank=views.filter(t=>t.ratio===0||t.peak===0)
    if(blank.length)errors.push(...blank)
    console.log(size,id,'min',Math.min(...views.map(t=>t.ratio)),'edge',Math.max(...views.map(t=>t.edges)))
   }

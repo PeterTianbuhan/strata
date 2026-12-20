@@ -2,6 +2,8 @@ import {attach,envelope,study} from './model'
 import {batch,box,disc,group,orb,pipe,plate,rectangle,sheet,smooth,tau} from './parts'
 import {finish,mark,metal as M} from './surfaces'
 import {arrayFilm} from './gddr'
+import {throughSilicon} from './backlight'
+import {land} from './lands'
 
 const mould=finish(0x202227,.549,.246,1.149)
 const die=finish(0x242230,.162,.882,.49)
@@ -29,7 +31,7 @@ export function dramFeet(light=false){
     if(light){disc(g,M.gold,.192,.231,x,y,.224,8);continue}
     const joint=orb(g,M.solder,.205,x,y,.14,10)
     joint.scale.z=.716
-    disc(g,M.gold,.203,.036,x,y,.277,12)
+    disc(g,M.solder,.11,.038,x,y,.271,12,.132)
   }
   return batch(g)
 }
@@ -38,6 +40,7 @@ function carrier(){
   const s=rectangle(7.451,10.934,.143)
   s.holes.push(rectangle(.947,8.919,.267))
   plate(g,mask,s,.209,0,0,.39,.024)
+  for(const x of columns)for(let j=-6;j<=6;j++)land(g,M.gold,x,j*.8,.277,.203,.036,16)
   for(const d of [-1,1]){
     for(let i=0;i<39;i++){
       const y=(i-19)*.211
@@ -87,8 +90,9 @@ export function dram(){
   const node=study('dram','DDR5 SDRAM')
   const lid=dramCap(),pad=carrier(),balls=dramFeet()
   const wafer=group(node.body)
-  box(wafer,die,6.745,9.573,.219,0,0,.12,.021)
-  sheet(wafer,arrayFilm(),6.687,9.52,0,0,.007).rotation.y=tau/2
+  const slab=box(wafer,die,6.745,9.573,.219,0,0,.12,.021),face=arrayFilm()
+  throughSilicon(slab,face.map!,6.687,9.52,.219,.031,true)
+  sheet(wafer,face,6.687,9.52,0,0,.007).rotation.y=tau/2
   for(const d of [-1,1])for(let j=0;j<39;j++){
     box(wafer,M.gold,.122,.135,.021,.094*d,(j-19)*.211,0,.006)
   }

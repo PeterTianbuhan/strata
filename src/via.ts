@@ -170,7 +170,7 @@ export function via(){
     a.position.y=-1.37*s
     b.position.y=1.37*s
     return {az:-31+15*s,el:23-5*r,bank:9-23*s+portrait*(39+51*s),fill:.803+.036*r+.028*portrait,
-      exposure:.88,tint:[.425,.191,-.123]}
+      reflector:1.39,exposure:.88,tint:[.425,.191,-.123]}
   }
   return node
 }

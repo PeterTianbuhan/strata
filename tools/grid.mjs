@@ -1,6 +1,8 @@
 // Capture a compact matrix of actual WebGL views. Use it to inspect the
 // opposite faces and transitional poses without interrupting a live session.
 import {launch} from './browser.mjs'
+import {resolve} from 'node:path'
+import {pathToFileURL} from 'node:url'
 import {mkdir,writeFile} from 'node:fs/promises'
 const dir='output/playwright'
 await mkdir(dir,{recursive:true})
@@ -14,7 +16,8 @@ try{
   const errors=[]
   page.on('pageerror',err=>errors.push(err.stack))
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,960))})
-  await page.goto('http://127.0.0.1:5070/')
+  const master=process.env.CAPTURE
+  await page.goto(master?pathToFileURL(resolve(master)).href:'http://127.0.0.1:5070/')
   await page.waitForSelector('canvas[data-ready=yes]')
   const pixels=await page.evaluate(({poses,n,width,height,count})=>{
     const source=document.querySelector('canvas')
