@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {attach,envelope,study} from './model'
+import {attach,envelope,study,bindSites} from './model'
 import {batch,box,disc,group,lathe,part,random,smooth,tau,type Parent} from './parts'
 import {metal as M,finish,etching,mark} from './surfaces'
 import {blank,flatPack,pinArray,smd} from './traces'
@@ -179,11 +179,7 @@ export function nvme(){
   small.add(cap(),joints(true))
   const memory=[master,small,small.clone(),small.clone()]
   node.body.add(...memory.slice(1))
-  flash.hitArea=memory.slice(1)
-  flash.pick=o=>{
-    const i=memory.indexOf(master),j=memory.indexOf(o as T.Group)
-    if(j>=0)[memory[i],memory[j]]=[memory[j],memory[i]]
-  }
+  bindSites(flash,memory)
   node.bounds=[envelope(pcb,[80,22,3.172]),strip.support,
     envelope(silicon,[16,16,1.54],[0,0,.746]),envelope(dram,[9.24,11.446,1.48],[0,0,.74]),
     ...memory.map(g=>envelope(g,[14.043,18.062,1.54],[0,0,.742]))]

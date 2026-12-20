@@ -24,7 +24,25 @@ export interface Study {
   approach?:number
   surfaceSample?:T.Object3D
   hitArea?:T.Object3D[]
-  pick?:(object:T.Object3D)=>void
+  site?:ReturnType<typeof bindSites>
+}
+// Repeated packages share a single interior. Keep the selected position
+// independent of which mesh currently occupies it, including after reload.
+export function bindSites(child:Study,parts:T.Object3D[]){
+  const original=parts.slice()
+  const swap=parts[0]===child.body
+  let chosen=0
+  function choose(index:number){
+    chosen=Number.isInteger(index)&&index>=0&&index<parts.length?index:0
+    if(swap)for(let i=0;i<parts.length;i++){
+      const from=i===0?chosen:i===chosen?0:i
+      parts[i]=original[from]
+    }
+  }
+  child.hitArea=original.filter(o=>o!==child.body)
+  const site={get index(){return chosen},choose,original,parts,swap}
+  child.site=site
+  return site
 }
 export interface Box {
   o:T.Object3D

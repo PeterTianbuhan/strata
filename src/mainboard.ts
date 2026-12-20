@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {attach,envelope,study} from './model'
+import {attach,envelope,study,bindSites} from './model'
 import {smooth,tau} from './parts'
 import {air,datum} from './air'
 import {dimm,ramX,ramY,ramZ} from './dimm'
@@ -17,8 +17,7 @@ export function mainboard(){
   const memory=dimm(),primary=attach(node,memory)
   const modules=[primary,primary.clone()]
   node.body.add(modules[1])
-  memory.hitArea=[modules[1]]
-  memory.pick=o=>{if(o!==modules[0])modules.reverse()}
+  bindSites(memory,modules)
   const drive=attach(node,nvme(),ssdX,ssdY,ssdZ),plate=topShield()
   node.body.add(plate)
   const io=attach(node,rearIO())

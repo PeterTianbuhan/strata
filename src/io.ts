@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {batch,box,circle,disc,group,lathe,pipe,plate,rectangle,ring,smooth,type Parent} from './parts'
 import {metal as M,finish,mark} from './surfaces'
-import {attach,envelope,study} from './model'
+import {attach,envelope,study,bindSites} from './model'
 import {framePaint,powder} from './wood'
 import {screw} from './fasteners'
 import {transformer} from './magnetics'
@@ -212,11 +212,7 @@ function magjack(){
   const ringNode=transformer(),main=attach(node,ringNode)
   const rings=[main,main.clone(),main.clone(),main.clone()]
   node.body.add(...rings.slice(1))
-  ringNode.hitArea=rings.slice(1)
-  ringNode.pick=o=>{
-    const a=rings.indexOf(main),b=rings.indexOf(o as T.Group)
-    if(b>=0)[rings[a],rings[b]]=[rings[b],rings[a]]
-  }
+  bindSites(ringNode,rings)
   node.bounds=[envelope(tin,[12.84,15.64,22],[0,0,-11.18]),
     envelope(insert,[11.85,14.8,15],[0,0,-7]),envelope(pins,[3.65,8.446,13],[-3.664,0,-9]),
     envelope(PCB,[11.9,14.97,5],[0,0,-22]),...rings.map(o=>envelope(o,[4.26,4.26,1.292],[0,0,0],true))]

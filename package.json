@@ -7,6 +7,7 @@
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build && node tools/pack.mjs",
     "preview": "vite preview --host 127.0.0.1",
+    "portable": "node tools/portable.mjs",
     "capture": "vite build --mode capture --outDir output/capture && node tools/pack.mjs capture",
     "lint": "tsc --noEmit --noUnusedLocals --noUnusedParameters"
   },

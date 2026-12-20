@@ -92,6 +92,7 @@ function adopt(state:State){
 function play(featureFromStart=false){
   if(spin)takeOver()
   if(featureFromStart){
+    director.restoreSites()
     const from=feature.sample(0)
     viewpoints.clear()
     adopt(from)
@@ -167,7 +168,8 @@ function syncURL(){
   const number=(v:number)=>Math.round(v*10000)/10000
   const suffix=cross?[id+'~'+cross.branch.id,number(cross.step),offset(cross.from).url().slice(1),
       offset(cross.to).url().slice(1),cross.sign].join('/'):[id,number(p)].join('/')+orbit.url()
-  if(location.hash!=='#'+suffix) history.replaceState(null,'','#'+suffix)
+  const address='#'+suffix+director.sitesURL()
+  if(location.hash!==address) history.replaceState(null,'',address)
   document.title=director.current.title+' · Strata'
   canvas.dataset.node=cross?id+'~'+cross.branch.id:id
   canvas.dataset.progress=(cross?cross.step:p).toFixed(4)
@@ -183,8 +185,10 @@ function resize(){
   refine()
 }
 function fromURL(){
-  const [path,pos,angle,arrival,sign]=location.hash.slice(1).split('/')
+  const [route,sites]=location.hash.slice(1).split('?')
+  const [path,pos,angle,arrival,sign]=route.split('/')
   const [id,next]=path.split('~')
+  director.restoreSites(id==='film'||id==='tour'?'':sites)
   cross=glide=spin=screening=null
   if(raf)cancelAnimationFrame(raf)
   raf=hover=0

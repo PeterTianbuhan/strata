@@ -138,6 +138,11 @@ export function compose(node:Study,progress:number,aspect:number,orbit=new Orbit
       let mesh:T.Object3D|undefined=node.body
       for(const index of path)mesh=mesh?.children[index]
       if(!mesh)continue
+      if(path.length===1)for(const {site} of node.branches){
+        if(!site?.swap)continue
+        const slot=site.original.indexOf(mesh)
+        if(slot>=0){mesh=site.parts[slot];break}
+      }
       const delta=local.clone()
       if(face!=null){
         // Barycentric coordinates stay attached to a record of material as

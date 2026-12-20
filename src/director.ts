@@ -69,6 +69,15 @@ export class Director {
     this.current=dest
     this.spotGain=0
   }
+  sitesURL(){
+    const sites=new URLSearchParams()
+    for(const {id,site} of this.catalog.values())if(site?.index)sites.set(id,String(site.index))
+    return sites.size?'?'+sites.toString():''
+  }
+  restoreSites(search=''){
+    const sites=new URLSearchParams(search)
+    for(const {id,site} of this.catalog.values())if(site)site.choose(Number(sites.get(id)))
+  }
   get aspect(){return this.studio.camera.aspect}
   paint(view:View,rack=view.rack) {
     this.view=view
@@ -106,6 +115,40 @@ export class Director {
     const reach=branch.approach??0
     const lead=smooth(.026,.627,t)*(1-smooth(.628,.967,t))*reach
     const v=interpolate(a,b,t+lead)
+    // When the viewer orbits away from the staged path, a larger part can
+    // turn broadside across the lens. Keep its nearest support point behind
+    // the selected part instead of letting the camera fly through it.
+    const deviation=(o?:Orbit)=>o?Math.sqrt(Math.max(0,1-o.q.w*o.q.w)):0
+    const travelAngle=Math.max(deviation(from),deviation(to))
+    const facing=new T.Vector3(0,0,1).applyQuaternion(v.rotation)
+    const localAxis=facing.clone().applyQuaternion(parent.body.getWorldQuaternion(new T.Quaternion()).invert())
+    const grazing=branch.lens&&!branch.surfaceSample?1-smooth(.206,.462,localAxis.z):0
+    const offAxis=Math.max(grazing,smooth(.254,.467,travelAngle))
+    const scale=parent.body.getWorldScale(new T.Vector3()).x
+    const front=new Map<T.Object3D,number>()
+    if(offAxis){
+      const point=new T.Vector3()
+      for(const {o,points} of parent.bounds){
+        let root=o
+        while(root.parent&&root.parent!==parent.body)root=root.parent
+        if(root===branch.body)continue
+        let z=front.get(root)??-Infinity
+        for(const coord of points){
+          point.copy(coord).applyMatrix4(o.matrixWorld).sub(b.focus)
+          z=Math.max(z,point.dot(facing))
+        }
+        front.set(root,z)
+      }
+    }
+    function clear(o:T.Object3D,origin:T.Vector3){
+      if(!offAxis)return
+      const moved=o.position.clone().sub(origin).dot(localAxis)*scale
+      const tip=(front.get(o)??a.span*.44)+moved
+      const floor=branch.lens?.148*b.span:.225*v.span
+      const retreat=smooth(.04,.318,t)*Math.max(0,tip+floor)
+      const behind=smooth(.375,.855,t)**2*v.span*(branch.lens?3.784:4.51)
+      o.position.addScaledVector(localAxis,-offAxis*(retreat+behind)/scale)
+    }
     if(branch.lens){
       // Approach the original surface first. Only the small sample comes up
       // through it. The wider field drops out of focus behind the section.
@@ -115,28 +158,27 @@ export class Director {
       for(const o of parent.body.children) {
         if(o===branch.body)continue
         removed.set(o,o.position.clone())
-        const parentScale=parent.body.getWorldScale(new T.Vector3()).x
         if(branch.surfaceSample&&o!==branch.surfaceSample) {
           // Peel adjacent bundles away in the original screen plane before
           // the lens rotates down the length of the selected conductor.
           const direction=o.getWorldPosition(new T.Vector3()).sub(b.focus).applyQuaternion(a.rotation.clone().invert())
+          const safety=offAxis*(.37*direction.length()+a.span*.04)
           direction.z=0
-          if(direction.lengthSq()<1e-7)direction.x=1
-          direction.normalize().multiplyScalar(smooth(.035,.568,t)*a.span*1.371/parentScale)
+          if(!offAxis&&direction.lengthSq()<1e-7)direction.x=1
+          direction.multiplyScalar(smooth(.035,.568,t)*a.span*1.371/(scale*Math.max(1e-8,safety,direction.length())))
           direction.applyQuaternion(v.rotation).applyQuaternion(parent.body.getWorldQuaternion(new T.Quaternion()).invert())
           o.position.add(direction)
         }else if(!branch.surfaceSample&&o.position.z>branch.body.position.z+3){
           // Pull the already separated routing layers away parallel to the
           // stack. Moving them down would put them straight through the lens.
-          o.position.z+=smooth(0,.63,t)*1.7*a.span/parentScale
+          o.position.z+=smooth(0,.63,t)*1.7*a.span/scale
         }else {
           // Keep the same surface feature directly behind the rising sample.
           // This is especially visible on the two independently tilted dies.
-          const normal=new T.Vector3(0,0,1).applyQuaternion(v.rotation)
-          normal.applyQuaternion(parent.body.getWorldQuaternion(new T.Quaternion()).invert())
           const extra=branch.surfaceSample?smooth(.794,.967,t)**2*a.span:0
-          o.position.addScaledVector(normal,-(retreat*10*b.span+extra)/parentScale)
+          o.position.addScaledVector(localAxis,-(retreat*10*b.span+extra)/scale)
         }
+        clear(o,removed.get(o)!)
       }
       this.paint(v,smooth(.356,.629,t)*(1-smooth(.788,.941,t)))
       for(const [o,pos] of removed)o.position.copy(pos)
@@ -168,16 +210,17 @@ export class Director {
         new T.Box3().setFromPoints(limits.flatMap(l=>l.points.map(p=>p.clone().applyMatrix4(o.matrixWorld)))).getCenter(new T.Vector3()):
         o.getWorldPosition(new T.Vector3())
       const axis=center.sub(b.focus).applyQuaternion(a.rotation.clone().invert())
+      const safety=smooth(.193,.328,travelAngle)*(.436*axis.length()+.033*a.span)
       axis.z=0
-      if(axis.lengthSq()<.000001)axis.y=1
-      axis.normalize()
-      const reach=1.24*a.span/Math.max(Math.abs(axis.x)/this.aspect,Math.abs(axis.y))
-      axis.multiplyScalar(delta*reach).applyQuaternion(v.rotation)
+      if(!offAxis&&axis.lengthSq()<.000001)axis.y=1
+      const distance=1.24*a.span/Math.hypot(safety,Math.max(1e-8,Math.abs(axis.x)/this.aspect,Math.abs(axis.y)))
+      axis.multiplyScalar(delta*distance).applyQuaternion(v.rotation)
       const local=parent.body.worldToLocal(parent.body.getWorldPosition(new T.Vector3()).add(axis))
       undo.set(o,o.position.clone())
       o.position.add(local)
+      clear(o,undo.get(o)!)
     }
-    this.paint(v)
+    this.paint(v,Math.max(v.rack,offAxis*.714*smooth(.103,.416,t)*(1-smooth(.52,.797,t))))
     for(const [o,origin] of undo)o.position.copy(origin)
   }
   private nearest(x:number,y:number){
@@ -217,6 +260,15 @@ export class Director {
       path.unshift(child.parent.children.indexOf(child))
       child=child.parent
     }
+    // A package and its replicas have different mesh trees. A rigid point
+    // on the case belongs to its position in the bank across a swap.
+    const top=this.current.body.children[path[0]]
+    for(const {site} of this.current.branches){
+      if(!site?.swap)continue
+      const slot=site.parts.indexOf(top)
+      if(slot<0)continue
+      return {path:[this.current.body.children.indexOf(site.original[slot])],local:top.worldToLocal(hit.point.clone())}
+    }
     if(object instanceof T.Mesh&&!(object instanceof T.InstancedMesh)&&
       object.geometry.attributes.position.usage===T.DynamicDrawUsage&&hit.faceIndex!=null&&hit.barycoord){
       return {path,local:hit.barycoord.clone(),face:hit.faceIndex}
@@ -232,7 +284,7 @@ export class Director {
     while(o.parent&&o.parent!==this.current.body)o=o.parent
     const dest=this.current.branches.find(b=>b.body===o||b.hitArea?.includes(o))??this.current.branches.find(b=>b.lens)
     if(dest){
-      if(activate)dest.pick?.(o)
+      if(activate&&dest.site)dest.site.choose(dest.site.parts.indexOf(o))
       this.spot.position.copy(h.point).addScaledVector(this.ray.ray.direction,-view.span*.20)
       return dest
     }

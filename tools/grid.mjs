@@ -23,9 +23,25 @@ try{
     for(const [i,spec] of poses.entries()){
       const [route,t='0']=spec.split(':')
       const [id,next]=route.split('~')
-      if(id==='film'||id==='guide')window.drawTime(+t,id==='guide')
-      else window.draw(+t,id,next)
-      if(count>1)window.expose(count)
+      if(id.startsWith('orbit-')&&next){
+        const [branch,pose]=next.split('@')
+        const [az=0,el=0,bank=0]=pose.split(',').map(a=>Number(a)*Math.PI/180)
+        const part=id.slice(6)
+        if(!i||window.director.current.id!==part)window.draw(1,part)
+        const orbit=window.feature.sample(0).orbit
+        orbit.zoom=1;orbit.q.identity()
+        for(const [x,y,z,angle] of [[0,1,0,az],[1,0,0,el],[0,0,1,bank]]){
+          const axis=window.studio.camera.position.clone().set(x,y,z)
+          orbit.q.multiply(orbit.q.clone().setFromAxisAngle(axis,angle))
+        }
+        const render=()=>window.director.bridge(window.director.catalog.get(branch),+t,orbit,orbit)
+        if(count>1)window.studio.expose(count,render)
+        else render()
+      }else{
+        if(id==='film'||id==='guide')window.drawTime(+t,id==='guide')
+        else window.draw(+t,id,next)
+        if(count>1)window.expose(count)
+      }
       ctx.drawImage(source,(i%n)*(width+2),Math.floor(i/n)*(height+2),width,height)
     }
     return grid.toDataURL('image/jpeg',.96).split(',')[1]

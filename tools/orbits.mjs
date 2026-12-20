@@ -21,10 +21,16 @@ try {
   await page.goto(pathToFileURL(resolve('output/capture/index.html')).href)
   await page.waitForSelector('canvas[data-ready=yes]')
   const rows=[]
-  const nodes=await page.evaluate(()=>[...window.director.catalog.keys()])
+  const nodes=await page.evaluate(moving=>{
+    window.draw(0,'card')
+    const all=[...window.director.catalog.values()]
+    return moving?all.flatMap(s=>s.branches.map(c=>s.id+'~'+c.id)):all.map(s=>s.id)
+  },!!env.PASSAGES)
   for(const id of subjects.length?subjects:nodes){
    const views=await page.evaluate(({id,poses,step})=>{
-    const {studio,draw}=window
+    const {studio,draw,director,feature}=window
+    const orbit=feature.sample(0).orbit
+    orbit.zoom=1;orbit.pan.set(0,0)
     const {renderer,target}=studio,w=target.width,h=target.height
     const src=target.texture.type===1016?new Uint16Array(w*h*4):new Uint8Array(w*h*4)
     const views=[]
@@ -34,7 +40,15 @@ try {
       const rotation=axis?[0,angle]:[angle,0]
       const [part,next]=id.split('~')
       const spec=part+'@'+rotation
-      draw(p,spec,next)
+      if(next){
+        // Dragging a caught transition adds the same rotation to both
+        // cameras, rather than spinning a single endpoint of its path.
+        const root=director.catalog.get(part),child=director.catalog.get(next)
+        if(director.current!==root)director.select(root)
+        const v=studio.camera.position.clone().set(axis,1-axis,0)
+        orbit.q.setFromAxisAngle(v,angle*Math.PI/180)
+        director.bridge(child,p,orbit,orbit)
+      }else draw(p,spec)
       if(renderer.getContext().isContextLost())throw Error('Lost WebGL during '+spec)
       renderer.readRenderTargetPixels(target,0,0,w,h,src)
       let count=0,edges=0,xsum=0,ysum=0,diff=0
@@ -60,7 +74,7 @@ try {
    if(blank.length)errors.push(...blank)
    console.log(size,id,'min',Math.min(...views.map(t=>t.ratio)),'edge',Math.max(...views.map(t=>t.edges)))
   }
-  await writeFile(resolve(dest,'orbit-'+(env.LABEL||'all')+'-'+size+'.json'),JSON.stringify(rows))
+  await writeFile(resolve(dest,'orbit-'+(env.LABEL||(env.PASSAGES?'bridges':'all'))+'-'+size+'.json'),JSON.stringify(rows))
   console.log(size,rows.length,'views. Failures',errors.length)
   await page.close()
  }

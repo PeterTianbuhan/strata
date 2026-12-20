@@ -2,7 +2,9 @@
 
 双击同目录的 [Strata.html](Strata.html) 即可离线观看。默认从显卡开始。用支持 WebGL 2 和硬件加速的现代浏览器打开，画面里没有菜单、图例和水印。
 
-[整机](Strata.html#computer/0) · [显卡](Strata.html#card/0) · [短片](Strata.html#film) · [巡游](Strata.html#tour) · [十六个机位](Wallpapers/Index.html)
+[整机](Strata.html#computer/0) · [显卡](Strata.html#card/0) · [短片](Strata.html#film) · [巡游](Strata.html#tour) · [十六个机位](Wallpapers/Index.html) · [随身离线包](Strata-Offline.zip)
+
+只带作品走，可以复制 Strata.html。需要图集和按键说明时，解压 Strata-Offline.zip，保留里面的文件夹结构。4K 影片和壁纸原图单独存放。
 
 ## 怎么走
 
@@ -30,7 +32,7 @@
 
 想贴着风扇观察，可以先右键点一下轴心，再转动或拆开显卡。镜头会跟随选中的位置。卷芯、弯曲的线缆和贴片胶膜展开时，也能跟随表面的一点。转到背面时，前面的部件可能会挡住它。右键单击空白处会退回原倍率并保留转角，R 会恢复整幅构图。这个动作在部件内可用，穿过两个层级的途中可以拖动旋转。
 
-按 P 会用当前长宽比重新渲染一张长边 3840 像素的 PNG，采用 16 次采样。16∶9 屏幕可得到 3840 × 2160 的壁纸。构图停稳时，地址会记录当前部件、拆解位置、转角、倍率和平移。收藏地址或刷新即可回到这里。在另一台机器上打开时，保留井号后面的部分即可。
+按 P 会用当前长宽比重新渲染一张长边 3840 像素的 PNG，采用 16 次采样。16∶9 屏幕可得到 3840 × 2160 的壁纸。构图停稳时，地址会记录当前部件、拆解位置、旋转中心、转角、倍率和平移。点进第二根内存条或某一颗显存时，地址里也会保留它的位置。收藏地址或刷新即可回到这里。在另一台机器上打开时，保留井号后面的部分即可。
 
 ## 放映
 
@@ -96,6 +98,9 @@ npm run capture
 node tools/wallpapers.mjs
 node tools/gallery.mjs
 node tools/gallery-check.mjs
+npm run portable
+node tools/sites.mjs
+STEP=15 SIZE=196x112,112x210 node tools/reveal.mjs
 node tools/proof.mjs
 LONG=1 node tools/proof.mjs
 node tools/motion.mjs
@@ -103,5 +108,7 @@ STEP=12 node tools/orbits.mjs
 SAMPLES=10 MBIT=56 node tools/film.mjs
 FRAMES=8077 LOOP=1 node tools/film-check.mjs
 ```
+
+`npm run portable` 把构建好的单文件、图集和按键说明装进随身离线包，并解压核对内容。sites 测试重复零件的定位和恢复。reveal 对比仅渲染目标与渲染全部模型的两组深度测试结果，检查镜头转过侧面时的遮挡。
 
 机位存放在 tools/stills.mjs。单独重出一张可用 `LAYOUT=Portrait node tools/wallpapers.mjs 11-Copper`，完成后重新运行图集生成与检查。影片输出使用 Chrome 的 WebCodecs 接口和 ffmpeg。每五秒写入一个片段，中断后在同一份渲染副本上以同样参数运行会从最后保存的位置继续。源文件、成片和图集都在本机生成。

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {attach,envelope,study} from './model'
+import {attach,envelope,study,bindSites} from './model'
 import {batch,box,disc,group,part,plate,random,sheet,smooth,tau,type Parent} from './parts'
 import {finish,mark,metal as M,etching} from './surfaces'
 import {blank,flatPack,pinArray,smd} from './traces'
@@ -239,11 +239,7 @@ export function dimm(){
   mould.add(dramCap(),dramFeet(true))
   const parts=[master,...sites.slice(1).map(()=>mould.clone())]
   node.body.add(...parts.slice(1))
-  chip.hitArea=parts.slice(1)
-  chip.pick=o=>{
-    const i=parts.indexOf(master),j=parts.indexOf(o as T.Group)
-    if(j>=0)[parts[i],parts[j]]=[parts[j],parts[i]]
-  }
+  bindSites(chip,parts)
   node.bounds=[envelope(pcb,[133.54,31.39,3.641],[0,-1.816,0]),
     envelope(rear,[135,30,3.67],[0,2.47,1.832]),envelope(shell,[135,30,3.67],[0,2.47,1.832]),
     ...parts.map(o=>envelope(o,[7.54,11.04,1.18],[0,0,.544]))]

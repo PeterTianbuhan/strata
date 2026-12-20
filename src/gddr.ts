@@ -1,5 +1,5 @@
 import {batch,box,disc,group,orb,random,sheet,smooth,type Parent} from './parts'
-import {attach,study,envelope} from './model'
+import {attach,study,envelope,bindSites} from './model'
 import {metal as M,finish,mark,etching} from './surfaces'
 import {cells} from './storage'
 
@@ -181,8 +181,7 @@ export function memory(){
   const array=attach(node,cells())
   node.bounds=[envelope(lid,[14,12,1.03],[0,0,2.01]),envelope(carrier,[14,12,.42],[0,0,1.38]),
     envelope(bga,[13,11,.43],[0,0,1.033]),...dies.map(o=>envelope(o,[5.79,9.02,.47]))]
-  let selection=0
-  node.branches[0].pick=o=>{selection=o===dies[1]?1:0}
+  const site=bindSites(node.branches[0],dies)
   node.frame=(t,portrait)=>{
     const a=smooth(.008,.569,t),b=smooth(.177,.783,t),c=smooth(.31,.993,t)
     lid.position.z=9.69*a+7.42*b+(5+8*portrait)*c
@@ -197,7 +196,7 @@ export function memory(){
       g.rotation.y=d*(Math.PI*(1-c)+.096*c)
       g.rotation.x=-.54*c
     }
-    const chip=dies[selection]
+    const chip=dies[site.index]
     chip.updateMatrix()
     array.position.set(.724,2.366,-.039).applyMatrix4(chip.matrix)
     array.quaternion.copy(chip.quaternion)

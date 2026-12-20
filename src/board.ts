@@ -2,7 +2,7 @@ import * as T from 'three'
 import {batch,box,circle,disc,group,lathe,plate,random,smooth,tau, type Parent} from './parts'
 import {metal as M,finish,mark} from './surfaces'
 import {chipX,mounts,boardPath,laminateSurface,laminateUV,memorySites,reverseMask} from './boardPaint'
-import {attach,study,envelope} from './model'
+import {attach,study,envelope,bindSites} from './model'
 import {memory,replica} from './gddr'
 import {via} from './via'
 import {sockets} from './ports'
@@ -211,12 +211,7 @@ export function board(){
   node.body.add(pop,...vram.slice(1),link,bolts)
   // Swap the detailed package into the selected physical socket. The other
   // five use the identical exterior, without five copies of the micro-world.
-  const detailed=vram[0]
-  dram.hitArea=vram.slice(1)
-  dram.pick=o=>{
-    const slot=vram.findIndex(g=>g===o),prior=vram.indexOf(detailed)
-    if(slot>=0&&slot!==prior)[vram[prior],vram[slot]]=[vram[slot],detailed]
-  }
+  bindSites(dram,vram)
   node.branches[0].hitArea=[pop,link,bolts]
   for(const [x,y] of mounts)screw(bolts,x,y,1.68,.88,3.7)
   batch(bolts)
