@@ -170,6 +170,7 @@ export function board(){
   const laminate=attach(node,bareBoard()),pack=attach(node,gpu(),chipX)
   const pop=population(),vram=memory(),link=daughter(),bolts=group()
   node.body.add(pop,vram,link,bolts)
+  node.branches[0].hitArea=[pop,link,bolts]
   for(const [x,y] of mounts)screw(bolts,x,y,1.68,.88,3.7)
   batch(bolts)
   node.bounds=[envelope(laminate,[154,89,1.7],[-40,0,0]),envelope(pop,[154,89,11],[-40,.5,5]),

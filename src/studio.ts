@@ -59,7 +59,7 @@ uniform sampler2D image;
 uniform sampler2D zbuf;
 uniform vec2 resolution;
 uniform float nearZ, farZ, span;
-uniform float exposure, opening;
+uniform float exposure, opening, weight, phaseSeed;
 uniform vec3 tint;
 #include <tonemapping_pars_fragment>
 float hash(vec2 p){
@@ -73,7 +73,7 @@ float zAt(vec2 uv){
 // The depth and kernel radius refer to the current view's vertical span.
 float contact(float z,vec2 uv){
   float total=0.;
-  float phase=hash(gl_FragCoord.xy)*3.14159; vec2 dir=vec2(cos(phase),sin(phase));
+  float phase=hash(gl_FragCoord.xy+phaseSeed*12.27)*3.14159; vec2 dir=vec2(cos(phase),sin(phase));
   float radius=span*.042;
   for (int i=0;i<10;i++){
     float r=.034+(float(i)+.44*hash(gl_FragCoord.xy))*.1;
@@ -94,8 +94,11 @@ vec3 backdrop(vec2 uv){
   float glow=exp(-dot(q*q,vec2(1.35,6.85)));
   float sky=exp(-dot((p-vec2(-.40,.47))*(p-vec2(-.40,.47)),vec2(2.2,5.)));
   float bounce=exp(-dot((p-vec2(.48,-.05))*(p-vec2(.48,-.05)),vec2(6.,5.)));
-  vec3 base=vec3(.007,.011,.017)+vec3(.115,.139,.173)*glow+
-    vec3(.092,.128,.175)*sky+vec3(.104,.085,.065)*bounce;
+  vec3 base=vec3(.006,.008,.013)+vec3(.105,.14,.181)*glow+
+    vec3(.097,.13,.178)*sky+vec3(.117,.081,.058)*bounce;
+  float softLight=exp(-dot((p-vec2(-.21,.034))*(p-vec2(-.21,.034)),vec2(5.2,15.)));
+  base+=softLight*vec3(.033,.053,.072);
+  base*=1.-.27*smoothstep(.135,.756,length(p));
   float shadow=exp(-pow((uv.y-.142)*15.,2.)-pow(p.x*2.72,2.));
   return (base+tint*glow*.09)*(1.-.48*shadow*(1.-opening));
 }
@@ -109,15 +112,16 @@ void main(){
     float ao=contact(z,uv);
     vec2 p=(uv-.5)*vec2(min(1.8,resolution.x/resolution.y),1.);
     float wall=p.x*.61+p.y*.89;
-    float sheet=mix(.32,1.12,smoothstep(-.28,.01,abs(wall)-.12));
+    float sheet=mix(.18,1.12,smoothstep(-.26,.041,abs(wall)-.164));
+    sheet*=1.09-.263*smoothstep(.23,.67,length(p));
     vec3 key=mix(vec3(1.09,1.015,.926),vec3(.88,.98,1.15),smoothstep(-.45,.22,p.y-p.x));
     vec3 linear=c.rgb/max(.001,c.a)*ao*exposure*sheet*key;
     vec3 lit=ACESFilmicToneMapping(linear);
     vec3 srgb=sRGBTransferOETF(vec4(lit,1.)).rgb;
-    color=mix(bg,max(vec3(.009),srgb*1.025-.021),c.a);
+    color=mix(bg,max(vec3(.009),srgb*1.025-.021),c.a*(1.-smoothstep(4.32,6.88,z/span)));
   }
   float noise=(hash(gl_FragCoord.xy)+hash(gl_FragCoord.yx+13.3)-1.);
-  gl_FragColor=vec4(color+noise*mix(.022,.018,c.a),1.);
+  gl_FragColor=vec4(color+noise*mix(.022,.018,c.a),weight);
 }
 `
 export class Studio {
@@ -127,6 +131,10 @@ export class Studio {
   key=new T.DirectionalLight(0xfff6ea,1.67)
   size=new T.Vector2()
   target: T.WebGLRenderTarget
+  accum: T.WebGLRenderTarget
+  display:T.Mesh<T.PlaneGeometry,T.ShaderMaterial>
+  private index=-1
+  aperture=.024
   quad:T.Mesh<T.PlaneGeometry,T.ShaderMaterial>
   screen=new T.OrthographicCamera(-1,1,1,-1,0,2)
   constructor(canvas: HTMLCanvasElement) {
@@ -145,30 +153,63 @@ export class Studio {
     rim.position.set(1,2,-2)
     this.scene.add(rim)
     const target = this.target=new T.WebGLRenderTarget(4,4,{
-      samples:4,type:T.HalfFloatType,depthTexture:new T.DepthTexture(4,4,T.UnsignedIntType),
+      samples:4,type:gl.extensions.has('EXT_color_buffer_float')?T.HalfFloatType:T.UnsignedByteType,depthTexture:new T.DepthTexture(4,4,T.UnsignedIntType),
       minFilter:T.LinearFilter,magFilter:T.LinearFilter,generateMipmaps:false
     })
     this.quad=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
-      depthTest:false,depthWrite:false,
+      depthTest:false,depthWrite:false,transparent:true,
       uniforms:{
         image:{value:target.texture},zbuf:{value:target.depthTexture},resolution:{value:this.size},
-        exposure:{value:.89},tint:{value:new T.Vector3()},opening:{value:0},nearZ:{value:1},farZ:{value:2000},span:{value:100}
+        phaseSeed:{value:0},weight:{value:1},exposure:{value:.89},tint:{value:new T.Vector3()},opening:{value:0},nearZ:{value:1},farZ:{value:2000},span:{value:100}
       },
       vertexShader:'varying vec2 vUv; void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
       fragmentShader:fragment
     }))
     this.quad.frustumCulled=false
+    this.accum=new T.WebGLRenderTarget(4,4,{type:target.texture.type,depthBuffer:false})
+    this.display=new T.Mesh(this.quad.geometry,new T.ShaderMaterial({
+      uniforms:{still:{value:this.accum.texture}},
+      vertexShader:this.quad.material.vertexShader,
+      fragmentShader:'uniform sampler2D still; varying vec2 vUv; void main(){gl_FragColor=vec4(texture2D(still,vUv).rgb,1.);}',
+      depthTest:false,depthWrite:false
+    }))
+    this.display.frustumCulled=false
   }
   resize(w:number,h:number) {
     this.size.set(w,h)
     this.camera.aspect=w/h
+    this.target.samples=w*h>5400000?1:4
     this.target.setSize(w,h)
+    this.accum.setSize(w,h)
     this.renderer.setSize(w,h,false)
+  }
+  sample(i:number,draw:()=>void){
+    this.index=i
+    try {draw()} finally {this.index=-1}
   }
   render(focus:T.Vector3,span:number,opening:number) {
     const {key,camera:cam,renderer:gl}=this
     const u=this.quad.material.uniforms
     key.position.set(-.73,.96,1.38).multiplyScalar(span*1.55).add(focus)
+    const index=this.index,projection=cam.projectionMatrix.elements
+    const shiftX=projection[8],shiftY=projection[9]
+    u.weight.value=index<0?1:1/(index+1)
+    u.phaseSeed.value=Math.max(0,index)
+    // Accumulate a deterministic low-discrepancy sequence. An off-axis lens
+    // keeps the focal plane fixed. Each sample also moves the large softbox.
+    if(index>=0) {
+      const a=index+1
+      const r=Math.sqrt((a*.754877666)%1)*this.aperture*span
+      const theta=a*2.39996323
+      const x=r*Math.cos(theta),y=r*Math.sin(theta)
+      cam.position.add(new T.Vector3(x,y,0).applyQuaternion(cam.quaternion))
+      const e=cam.projectionMatrix.elements
+      const focusDistance=.5*span/Math.tan(cam.fov*Math.PI/360)
+      e[8]=shiftX-e[0]*x/focusDistance+((a*.56984029)%1-.5)*2/this.size.x
+      e[9]=shiftY-e[5]*y/focusDistance+((a*.75487767)%1-.5)*2/this.size.y
+      key.position.x+=Math.cos(3*theta)*span*.115
+      key.position.y+=Math.sin(3*theta)*span*.115
+    }
     key.target.position.copy(focus)
     const sh=key.shadow.camera
     const w=span*Math.max(.88,cam.aspect*.64)
@@ -180,7 +221,19 @@ export class Studio {
     u.nearZ.value=cam.near;u.farZ.value=cam.far;u.span.value=span;u.opening.value=opening
     gl.setRenderTarget(this.target)
     gl.render(this.scene,cam)
-    gl.setRenderTarget(null)
-    gl.render(this.quad,this.screen)
+    if(index<0){
+      gl.setRenderTarget(null)
+      gl.render(this.quad,this.screen)
+    }else{
+      gl.setRenderTarget(this.accum)
+      gl.autoClear=index===0
+      gl.render(this.quad,this.screen)
+      gl.autoClear=true
+      gl.setRenderTarget(null)
+      gl.render(this.display,this.screen)
+      projection[8]=shiftX;projection[9]=shiftY
+      cam.position.set(0,0,.5*span/Math.tan(cam.fov*Math.PI/360)).applyQuaternion(cam.quaternion).add(focus)
+      cam.updateMatrixWorld()
+    }
   }
 }

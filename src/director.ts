@@ -1,18 +1,19 @@
 import * as T from 'three'
-import {compose} from './camera'
+import {compose,Orbit} from './camera'
 import type {Study} from './model'
 import {lerp,smooth} from './parts'
 import {Studio} from './studio'
 
 type View=ReturnType<typeof compose>
 function interpolate(a:View,b:View,t:number):View {
-  const push=t+.41*t*(1.-t)
+  const push=t+.47*t*(1.-t)
   const span=Math.exp(lerp(Math.log(a.span),Math.log(b.span),push))
   // Pull the part into the centre at a constant *screen* speed, including
   // journeys between two very different orders of magnitude.
   const travel=1-(1-push)*span/a.span
   return {
-    span, focus:a.focus.clone().lerp(b.focus,travel),rotation:a.rotation.clone().slerp(b.rotation,t),
+    span, zoom:lerp(a.zoom,b.zoom,t),pan:a.pan.clone().lerp(b.pan,t),
+    focus:a.focus.clone().lerp(b.focus,travel),rotation:a.rotation.clone().slerp(b.rotation,t),
     tint:a.tint.clone().lerp(b.tint,t),exposure:lerp(a.exposure,b.exposure,t),
     opening:lerp(a.opening,b.opening,t)
   }
@@ -50,12 +51,16 @@ export class Director {
       s.body.visible=true
       for(const o of s.body.children)o.visible=true
     }
-    for(const s of [...this.catalog.values()].reverse())s.frame(0,0)
+    for(const s of [...this.catalog.values()].reverse()){
+      s.frame(0,0)
+      if(s.lens)s.body.visible=false
+    }
     for(let j=0;j<path.length-1;j++){
       const ancestor=path[j]
       ancestor.frame(1,1-smooth(.63,1.2,this.studio.camera.aspect))
       for(const o of ancestor.body.children)o.visible=o===path[j+1].body
     }
+    dest.body.visible=true
     this.current=dest
     this.spotGain=0
   }
@@ -67,23 +72,49 @@ export class Director {
     cam.quaternion.copy(view.rotation)
     cam.position.set(0,0,.5*view.span/Math.tan(cam.fov*Math.PI/360))
       .applyQuaternion(view.rotation).add(view.focus)
+    cam.zoom=view.zoom
     cam.updateProjectionMatrix()
+    const projection=cam.projectionMatrix
+    projection.elements[8]=-view.pan.x*2
+    projection.elements[9]=view.pan.y*2
+    cam.projectionMatrixInverse.copy(projection).invert()
     quad.material.uniforms.exposure.value=view.exposure
     quad.material.uniforms.tint.value=view.tint
     this.spot.intensity=this.spotGain*view.span*view.span*.038
     this.studio.render(view.focus,view.span,view.opening)
   }
-  draw(progress:number,yaw=0) {
-    this.paint(compose(this.current,progress,this.aspect,yaw))
+  draw(progress:number,orbit?:Orbit) {
+    this.paint(compose(this.current,progress,this.aspect,orbit))
   }
   // At t=0 this is the final frame of the parent, at t=1 the first frame of
   // the child. All other parts recede out of the frustum along their own ray.
-  bridge(branch:Study,t:number) {
+  bridge(branch:Study,t:number,from?:Orbit,to?:Orbit) {
     const parent=this.current
     branch.frame(0,0)
-    const a=compose(parent,1,this.aspect)
-    const b=compose(branch,0,this.aspect)
+    const a=compose(parent,1,this.aspect,from)
+    const b=compose(branch,0,this.aspect,to)
     const v=interpolate(a,b,t)
+    if(branch.lens){
+      // Approach the original surface first. Only the small sample comes up
+      // through it. The wider field drops out of focus behind the section.
+      branch.body.visible=true
+      const retreat=smooth(.26,.97,t)**2
+      const removed=new Map<T.Object3D,T.Vector3>()
+      for(const o of parent.body.children) {
+        if(o===branch.body)continue
+        removed.set(o,o.position.clone())
+        const parentScale=parent.body.getWorldScale(new T.Vector3()).x
+        if(o.position.z>branch.body.position.z+3){
+          // Pull the already separated routing layers away parallel to the
+          // stack. Moving them down would put them straight through the lens.
+          o.position.z+=smooth(0,.63,t)*1.7*a.span/parentScale
+        }else o.position.z-=retreat*12*b.span/parentScale
+      }
+      this.paint(v)
+      for(const [o,pos] of removed)o.position.copy(pos)
+      branch.body.visible=false
+      return
+    }
     const delta=smooth(.03,1,t)**1.52
     const undo=new Map<T.Object3D,T.Vector3>()
     for(const o of parent.body.children){
@@ -115,7 +146,8 @@ export class Director {
       let o=h.object
       if(!o.visible)continue
       while(o.parent&&o.parent!==this.current.body)o=o.parent
-      const dest=this.current.branches.find(b=>b.body===o)
+      if(!o.visible)continue
+      const dest=this.current.branches.find(b=>b.body===o||b.lens||b.hitArea?.includes(o))
       if(dest){
         this.spot.position.copy(h.point).addScaledVector(this.ray.ray.direction,-view.span*.20)
         return dest

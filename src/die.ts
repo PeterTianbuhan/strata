@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {batch,box,disc,group,sheet,smooth} from './parts'
-import {study,envelope} from './model'
+import {interconnect} from './microscope'
+import {attach,study,envelope} from './model'
 import {siliconH,siliconW,thermalPrint} from './silicon'
 import {metal as M,finish,mark} from './surfaces'
 import {siliconFilm} from './lithography'
@@ -24,6 +25,7 @@ export function die(){
   transfer.transparent=true;transfer.depthWrite=false
   const ink=(label.material as T.MeshStandardMaterial).clone()
   label.material=ink
+  attach(node,interconnect(),.416,.86,.356)
   node.bounds=[envelope(layer,[siliconW,siliconH,1.14])]
   node.frame=(t)=>{
     const a=smooth(0,.96,t),tilt=smooth(.12,.66,t)

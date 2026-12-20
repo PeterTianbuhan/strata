@@ -182,6 +182,7 @@ export function cooler(){
   const base=coldShoe()
   node.body.add(left,right,base)
   const pipes=attach(node,tubes())
+  node.branches[0].hitArea=[left,right,base]
   node.bounds=[envelope(left,[114,91,10],[-59,0,15]),envelope(right,[114,91,23],[61,0,8]),
     envelope(base,[126,75,8],[-46,0,6]),envelope(pipes,[228,73,11],[0,0,10])]
   node.frame=(t,portrait)=>{

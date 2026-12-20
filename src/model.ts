@@ -17,6 +17,8 @@ export interface Study {
   branches: Study[]
   frame: (progress:number,portrait:number)=>Shot
   bounds: Box[]
+  lens?:boolean
+  hitArea?:T.Object3D[]
 }
 export interface Box {
   o:T.Object3D

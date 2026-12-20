@@ -1,3 +1,5 @@
+import {Orbit} from './camera'
+import {gestures} from './gestures'
 import {Director} from './director'
 import {card} from './card'
 import {clamp,lerp,smooth} from './parts'
@@ -7,38 +9,67 @@ const canvas=document.querySelector('canvas')!
 const director=new Director(canvas,card())
 const {studio}=director
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
-let p=0,target=0,yaw=0,yawTarget=0,hover=0,lastHover=0
-let raf=0,last=0,lastWheel=0
-let cross:{branch:Study,step:number,sign:number}|null=null
+const orbit=new Orbit(),aim=new Orbit()
+const viewpoints=new Map<Study,Orbit>()
+let p=0,target=0,hover=0,lastHover=0
+let raf=0,last=0,turning=false
+let cross:{branch:Study,step:number,sign:number,from:Orbit,to:Orbit}|null=null
 let glide:{from:number,to:number,step:number}|null=null
-let pressed:{x:number,y:number,p:number,yaw:number,axis?:'x'|'y',id:number}|null=null
 let exporting=false
+let settle=0,polish=0
+function cancelPolish(){
+  clearTimeout(settle)
+  cancelAnimationFrame(polish)
+}
+function stillFrame(){
+  if(cross)director.bridge(cross.branch,smooth(0,1,cross.step),cross.from,cross.to)
+  else director.draw(p,orbit)
+}
+function refine(){
+  cancelPolish()
+  let i=0
+  function add(){
+    if(exporting||raf||input.pressed()||document.hidden)return
+    studio.sample(i++,stillFrame)
+    if(i<9)polish=requestAnimationFrame(add)
+  }
+  settle=window.setTimeout(add,98)
+}
 
 function syncURL(){
   const id=director.current.id
-  const suffix=[id,Math.round(p*10000)/10000].join('/')
+  if(input.pressed()){canvas.dataset.ready='moving';return}
+  const suffix=[id,Math.round(p*10000)/10000].join('/')+orbit.url()
   if(location.hash!=='#'+suffix) history.replaceState(null,'','#'+suffix)
   document.title=director.current.title+' · Strata'
   canvas.dataset.node=id
   canvas.dataset.progress=p.toFixed(4)
   canvas.dataset.ready='yes'
+  refine()
 }
 function resize(){
   const density=Math.min(devicePixelRatio,Math.sqrt(4200000/(innerWidth*innerHeight)))
   studio.resize(Math.round(innerWidth*density),Math.round(innerHeight*density))
-  if(cross)director.bridge(cross.branch,smooth(0,1,cross.step))
-  else director.draw(p,yaw)
+  stillFrame()
+  refine()
 }
 function fromURL(){
-  const [id,pos]=location.hash.slice(1).split('/')
+  const [id,pos,angle]=location.hash.slice(1).split('/')
   cross=glide=null
-  yaw=yawTarget=hover=0
+  if(raf)cancelAnimationFrame(raf)
+  raf=hover=0
+  turning=false
+  viewpoints.clear()
+  orbit.copy(Orbit.fromUrl(angle))
+  aim.copy(orbit)
   director.select(director.catalog.get(id)??director.root)
   p=target=clamp(Number(pos)||0)
   resize()
   syncURL()
 }
 function wake(){
+  cancelPolish()
+  canvas.dataset.ready='moving'
   if(!raf){last=performance.now();raf=requestAnimationFrame(tick)}
 }
 function tick(time:number) {
@@ -50,26 +81,27 @@ function tick(time:number) {
   director.spotGain=lerp(director.spotGain,hover,blend)
   if(director.spotGain<.002)director.spotGain=0
   if(cross){
-    cross.step=clamp(cross.step+cross.sign*dt/(reduced.matches?.01:1.12))
-    if(cross.step>0&&cross.step<1) director.bridge(cross.branch,smooth(0,1,cross.step))
+    cross.step=clamp(cross.step+cross.sign*dt/(reduced.matches?.01:cross.branch.lens?1.95:1.16))
+    if(cross.step>0&&cross.step<1) stillFrame()
     else {
       if(cross.step===1) director.select(cross.branch)
       p=target=1-cross.step
+      orbit.copy(cross.step===1?cross.to:cross.from)
+      aim.copy(orbit)
       cross=null
-      director.draw(p)
+      director.draw(p,orbit)
     }
   } else {
     if(glide){
       glide.step=clamp(glide.step+dt/(reduced.matches?.01:1.93*Math.max(.32,Math.abs(glide.to-glide.from))))
       p=lerp(glide.from,glide.to,smooth(0,1,glide.step))
       if(glide.step===1)glide=null
-    }else p=lerp(p,target,pressed?.64:blend)
-    yaw=lerp(yaw,yawTarget,blend)
-    if(Math.abs(yaw-yawTarget)<.015) yaw=yawTarget
+    }else p=lerp(p,target,input.pressed()?.72:blend)
+    turning=orbit.blendTo(aim,input.pressed()||reduced.matches?1:1-Math.exp(-dt*17))
     if(Math.abs(p-target)<.00035&&!glide) p=target
-    director.draw(p,yaw)
+    director.draw(p,orbit)
   }
-  if(cross||glide||yaw!==yawTarget||p!==target||director.spotGain||hover){
+  if(cross||glide||turning||p!==target||director.spotGain||hover){
     canvas.dataset.ready='moving'
     raf=requestAnimationFrame(tick)
   } else syncURL()
@@ -81,7 +113,6 @@ function darken(){
 function glideTo(to:number){
   if(cross)return
   darken()
-  yawTarget=0
   target=to
   glide={from:p,to,step:0}
   wake()
@@ -90,8 +121,9 @@ function enter(branch:Study){
   if(cross||!director.current.branches.includes(branch))return
   darken()
   glide=null
-  yaw=yawTarget=0
-  cross={branch,step:0,sign:1}
+  turning=false
+  viewpoints.set(director.current,orbit.clone())
+  cross={branch,step:0,sign:1,from:orbit.clone(),to:new Orbit()}
   wake()
 }
 function ascend(){
@@ -99,10 +131,11 @@ function ascend(){
   if(cross){cross.sign=-1;return}
   const child=director.current,parent=director.parents.get(child)
   if(!parent){glideTo(0);return}
-  if(p>.001||yaw!==0){glideTo(0);return}
+  if(p>.001){glideTo(0);return}
   glide=null
   director.select(parent)
-  cross={branch:child,step:1,sign:-1}
+  turning=false
+  cross={branch:child,step:1,sign:-1,from:viewpoints.get(parent)??new Orbit(),to:orbit.clone()}
   wake()
 }
 function activate(x:number,y:number){
@@ -112,63 +145,28 @@ function activate(x:number,y:number){
   if(hit)enter(hit)
   else glideTo(0)
 }
-canvas.addEventListener('wheel',e=>{
-  if(e.ctrlKey||e.metaKey)return
-  e.preventDefault()
-  const fresh=performance.now()-lastWheel>210
-  lastWheel=performance.now()
-  if(cross||pressed||!e.deltaY)return
-  let dy=e.deltaY*(e.deltaMode===1?19:e.deltaMode===2?innerHeight:1)
-  if(p===0&&dy<0&&fresh&&director.current!==director.root){ascend();return}
-  dy=Math.sign(dy)*Math.min(335,Math.abs(dy))
-  darken()
-  if(glide){target=p;glide=null}
-  target=clamp(target+dy/1490)
-  yawTarget=0
-  wake()
-},{passive:false})
-canvas.addEventListener('pointerdown',e=>{
-  if(!e.isPrimary||e.button!==0||cross)return
-  pressed={x:e.clientX,y:e.clientY,p,yaw,id:e.pointerId}
-  canvas.setPointerCapture(e.pointerId)
-})
-canvas.addEventListener('pointermove',e=>{
-  if(cross)return
-  if(pressed&&pressed.id===e.pointerId){
-    const dx=e.clientX-pressed.x,dy=e.clientY-pressed.y
-    if(!pressed.axis){
-      if(Math.hypot(dx,dy)<6)return
-      pressed.axis=Math.abs(dx)>Math.abs(dy)?'x':'y'
-    }
-    darken()
-    glide=null
-    if(pressed.axis==='y')target=clamp(pressed.p-dy/(innerHeight*.62))
-    else yawTarget=Math.min(33,Math.max(-33,pressed.yaw-dx/innerWidth*78))
-    canvas.style.cursor='grabbing'
+const input=gestures(canvas,{
+  live:orbit,target:aim,progress:()=>p,busy:()=>!!cross,
+  wake,darken,ascend,activate,
+  hasParent:()=>director.current!==director.root,
+  pause(){glide=null;target=p},
+  scrub(delta){
+    if(glide){target=p;glide=null}
+    target=clamp(target+delta)
     wake()
-    return
-  }
-  if(e.pointerType==='mouse'&&p===1&&!glide){
-    if(director.hit(e.clientX,e.clientY)){
+  },
+  hover(x,y){
+    if(p!==1||glide||turning)return
+    if(director.hit(x,y)){
       canvas.style.cursor='pointer'
       lastHover=performance.now()
       hover=1;wake()
     }else darken()
   }
 })
-canvas.addEventListener('pointerup',e=>{
-  if(!pressed||e.pointerId!==pressed.id)return
-  const start=pressed
-  pressed=null
-  darken()
-  if(!start.axis)activate(e.clientX,e.clientY)
-  else if(start.axis==='y'&&start.p===0&&e.clientY>start.y+55)ascend()
-  else {yawTarget=0;wake()}
-})
-canvas.addEventListener('pointerleave',darken)
-canvas.addEventListener('pointercancel',()=>{pressed=null;yawTarget=0;darken();wake()})
 async function save(){
   if(exporting)return
+  cancelPolish()
   exporting=true
   const long=Math.max(innerWidth,innerHeight)
   const scale=3840/long
@@ -177,8 +175,7 @@ async function save(){
   try {
     director.spotGain=0
     studio.resize(Math.round(innerWidth*scale),Math.round(innerHeight*scale))
-    if(cross)director.bridge(cross.branch,smooth(0,1,cross.step))
-    else director.draw(p,yaw)
+    for(let i=0;i<16;i++)studio.sample(i,stillFrame)
     canvas.toBlob(file=>{
       if(!file)return
       const a=document.createElement('a')
@@ -203,6 +200,9 @@ addEventListener('keydown',e=>{
     if(e.key==='ArrowUp'&&p===0&&!e.repeat)ascend()
     else if(!cross){glide=null;target=clamp(target+(e.key==='ArrowUp'?-.09:.09));wake()}
   }else if(e.key==='Home'||e.key==='End')glideTo(e.key==='Home'?0:1)
+  else if(e.key.toLowerCase()==='r'&&!cross)input.reset()
+  else if(e.key==='+'||e.key==='=')input.zoom(1.18)
+  else if(e.key==='-'||e.key==='_')input.zoom(1/1.18)
   else if(e.key.toLowerCase()==='p'&&!e.repeat)void save()
   else if(e.key.toLowerCase()==='f'&&!e.repeat){
     if(document.fullscreenElement)void document.exitFullscreen()
@@ -220,6 +220,7 @@ canvas.addEventListener('webglcontextrestored',()=>location.reload())
 fromURL()
 
 // Deterministic access for contact sheets in the local development build only.
+let inspection=stillFrame
 if(import.meta.env.DEV)Object.assign(window,{studio,director,draw:(n:number,id:string,next?:string)=>{
   if(raf)cancelAnimationFrame(raf)
   raf=0
@@ -227,7 +228,8 @@ if(import.meta.env.DEV)Object.assign(window,{studio,director,draw:(n:number,id:s
   const dest=director.catalog.get(id)!
   if(director.current!==dest)director.select(dest)
   p=target=n;director.spotGain=hover=0
-  if(next)director.bridge(director.catalog.get(next)!,n)
-  else director.draw(p)
-  syncURL()
-}})
+  inspection=next?()=>director.bridge(director.catalog.get(next)!,n):()=>director.draw(n)
+  inspection()
+  canvas.dataset.ready='yes'
+  cancelPolish()
+},expose:(n:number)=>{for(let i=0;i<n;i++)studio.sample(i,inspection)}})
