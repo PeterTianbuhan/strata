@@ -14,11 +14,12 @@ interface Actions {
   darken:()=>void
   scrub:(p:number)=>void
   activate:(x:number,y:number)=>void
+  focus:(x:number,y:number)=>void
   hover:(x:number,y:number)=>void
   ascend:()=>void
   hasParent:()=>boolean
 }
-type Drag={x:number,y:number,originY:number,progress:number,kind:'orbit'|'roll'|'slide'|'scrub'|'released',moved:boolean}
+type Drag={x:number,y:number,began:number,originY:number,progress:number,kind:'orbit'|'roll'|'slide'|'scrub'|'released',moved:boolean}
 export function gestures(canvas:HTMLCanvasElement,api:Actions){
   const pointers=new Map<number,Drag>()
   const {live,target}=api
@@ -156,8 +157,8 @@ export function gestures(canvas:HTMLCanvasElement,api:Actions){
     // Pressing the subject catches even the short move between scales.
     const stopped=api.takeOver(true)
     canvas.setPointerCapture(e.pointerId)
-    pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,originY:e.clientY,
-      kind:e.shiftKey?'scrub':e.ctrlKey?'roll':e.button!==0||e.altKey?'slide':'orbit',progress:api.progress(),moved:stopped})
+    pointers.set(e.pointerId,{began:performance.now(),x:e.clientX,y:e.clientY,originY:e.clientY,
+      kind:e.shiftKey?'scrub':e.ctrlKey?'roll':e.button!==0||e.altKey?'slide':'orbit',progress:api.progress(),moved:stopped&&e.button===0&&!e.altKey})
     if(pointers.size===2){
       const [a,b]=Array.from(pointers.values())
       a.moved=b.moved=true
@@ -183,7 +184,7 @@ export function gestures(canvas:HTMLCanvasElement,api:Actions){
     }
     if(start.kind==='released'&&!pair)return
     if(!start.moved){
-      if(Math.hypot(e.clientX-start.x,e.clientY-start.y)<4)return
+      if(Math.hypot(e.clientX-start.x,e.clientY-start.y)<(e.pointerType==='touch'?7:4))return
       start.moved=true
       api.pause()
       target.copy(live)
@@ -221,7 +222,9 @@ export function gestures(canvas:HTMLCanvasElement,api:Actions){
         }
       }
     }else if(e.type==='pointerup'&&!api.busy()){
-      if(!start.moved&&start.kind==='orbit')api.activate(e.clientX,e.clientY)
+      const held=e.pointerType!=='mouse'&&performance.now()-start.began>480
+      if(!start.moved&&(start.kind==='slide'||start.kind==='roll'||held))api.focus(e.clientX,e.clientY)
+      else if(!start.moved&&start.kind==='orbit')api.activate(e.clientX,e.clientY)
       else if(start.kind==='scrub'&&start.progress===0&&
         e.clientY>start.originY+55&&api.hasParent())api.ascend()
     }

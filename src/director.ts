@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {compose,Orbit} from './camera'
+import {compose,Orbit,type Anchor} from './camera'
 import type {Study} from './model'
 import {lerp,smooth} from './parts'
 import {Studio} from './studio'
@@ -163,9 +163,8 @@ export class Director {
     this.paint(v)
     for(const [o,origin] of undo)o.position.copy(origin)
   }
-  hit(x:number,y:number,activate=false) {
-    const view=this.view
-    if(!view||!this.current.branches.length)return
+  private nearest(x:number,y:number){
+    if(!this.view)return
     const cam=this.studio.camera
     this.ray.setFromCamera(new T.Vector2(2*x/innerWidth-1,1-2*y/innerHeight),cam)
     // Raycaster itself also visits hidden meshes. Skip sealed subassemblies,
@@ -189,18 +188,32 @@ export class Director {
       if(hits.length&&near>hits[0].distance+.000001)break
       this.ray.intersectObject(mesh,false,hits)
     }
-    for(const h of hits) {
-      let o=h.object
-      if(!o.visible)continue
-      while(o.parent&&o.parent!==this.current.body)o=o.parent
-      if(!o.visible)continue
-      const dest=this.current.branches.find(b=>b.body===o||b.hitArea?.includes(o))??this.current.branches.find(b=>b.lens)
-      if(dest){
-        if(activate)dest.pick?.(o)
-        this.spot.position.copy(h.point).addScaledVector(this.ray.ray.direction,-view.span*.20)
-        return dest
-      }
-      break
+    return hits[0]
+  }
+  anchor(x:number,y:number):Anchor|undefined{
+    const hit=this.nearest(x,y)
+    if(!hit)return
+    const object=hit.object
+    const path:number[]=[]
+    for(let child=object;child!==this.current.body;){
+      if(!child.parent)return
+      path.unshift(child.parent.children.indexOf(child))
+      child=child.parent
+    }
+    return {path,local:object.worldToLocal(hit.point.clone())}
+  }
+  hit(x:number,y:number,activate=false) {
+    const view=this.view
+    if(!view||!this.current.branches.length)return
+    const h=this.nearest(x,y)
+    if(!h)return
+    let o=h.object
+    while(o.parent&&o.parent!==this.current.body)o=o.parent
+    const dest=this.current.branches.find(b=>b.body===o||b.hitArea?.includes(o))??this.current.branches.find(b=>b.lens)
+    if(dest){
+      if(activate)dest.pick?.(o)
+      this.spot.position.copy(h.point).addScaledVector(this.ray.ray.direction,-view.span*.20)
+      return dest
     }
   }
 }

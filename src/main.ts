@@ -290,6 +290,13 @@ const input=gestures(canvas,{
   wake,darken,ascend,activate,takeOver,turntable,
   hasParent:()=>director.current!==director.root,
   pause(){glide=null;target=p},
+  focus(x,y){
+    if(cross)return
+    glide=null;target=p
+    aim.copy(orbit).follow(director.anchor(x,y))
+    darken()
+    wake()
+  },
   scrub,
   hover(x,y){
     if(screening||cross||spin||p!==1||glide||turning)return

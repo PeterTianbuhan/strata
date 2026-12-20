@@ -17,6 +17,7 @@
 | 拆开或装回 | 滚轮、上下键、按住 Shift 上下拖 | 双指上下滑 |
 | 放大细看 | 捏合、Shift 或 Ctrl 加滚轮、+ / − | 双指捏合 |
 | 移动构图 | 右键、中键或 Alt 加拖动 | 双指横移 |
+| 围绕零件上的某一点转动 | 右键单击或 Alt 加单击 | 单指按住约半秒后松开 |
 | 开始或停下自动旋转 | T | 双指按住约 0.6 秒后放开 |
 | 恢复原构图，保留拆解位置 | R | 双指轻点 |
 | 拆至终点，选中一个零件 | 点击，或 End 后点零件 | 轻点，等停下后再点零件 |
@@ -26,6 +27,8 @@
 | 装回，回上一层 | Esc 或退格。在起点再按一次 | 双指下滑。在起点再向下滑一次 |
 | 全屏 | F | 取决于浏览器 |
 | 保存当前画面 | P | 有键盘时可用 |
+
+想贴着风扇观察，可以先右键点一下轴心，再转动或拆开显卡。镜头会跟随选中的位置。转到背面时，前面的部件可能会挡住它。右键单击空白处会退回原倍率并保留转角，R 会恢复整幅构图。这个动作在部件内可用，穿过两个层级的途中可以拖动旋转。
 
 按 P 会用当前长宽比重新渲染一张长边 3840 像素的 PNG，采用 16 次采样。16∶9 屏幕可得到 3840 × 2160 的壁纸。构图停稳时，地址会记录当前部件、拆解位置、转角、倍率和平移。收藏地址或刷新即可回到这里。在另一台机器上打开时，保留井号后面的部分即可。
 
@@ -65,11 +68,12 @@
 
 使用 Node.js 22.12 以上和 npm。第一次运行 `npm ci`。运行 `npm run dev -- --port 5070` 后在浏览器里打开 [127.0.0.1:5070](http://127.0.0.1:5070/)。`npm run lint` 做静态检查，`npm run build` 生成可直接分发的单文件 Strata.html 和 dist/index.html。构建时保留 Three.js 许可证，网页不依赖外部脚本、字体、图片或服务。
 
-建模尺度由各子装配定义，整机使用毫米。src/terra.ts 和 src/card.ts 组装场景，src/director.ts 处理层级衔接和点选，src/camera.ts 处理取景，src/studio.ts 负责光照与采样。默认测试使用本机 Chrome。以下测试需先完成构建，其中 forest、seams 和 profile 还需要开发服务器。
+建模尺度由各子装配定义，整机使用毫米。src/terra.ts 和 src/card.ts 组装场景，src/director.ts 处理层级衔接和点选，src/camera.ts 处理取景，src/studio.ts 负责光照与采样。默认测试使用本机 Chrome。以下测试需先完成构建，其中 anchor、forest、seams 和 profile 还需要开发服务器。
 
 ```sh
 node tools/walk.mjs
 node tools/turntable.mjs
+node tools/anchor.mjs
 node tools/touch.mjs
 node tools/cinema.mjs
 SIZE=1280x800,390x844,1680x720 node tools/forest.mjs
@@ -91,7 +95,9 @@ node tools/gallery-check.mjs
 node tools/proof.mjs
 LONG=1 node tools/proof.mjs
 node tools/motion.mjs
+STEP=12 node tools/orbits.mjs
 SAMPLES=10 MBIT=56 node tools/film.mjs
+FRAMES=8077 LOOP=1 node tools/film-check.mjs
 ```
 
 机位存放在 tools/stills.mjs。单独重出一张可用 `LAYOUT=Portrait node tools/wallpapers.mjs 11-Copper`，完成后重新运行图集生成与检查。影片输出使用 Chrome 的 WebCodecs 接口和 ffmpeg。每五秒写入一个片段，中断后在同一份渲染副本上以同样参数运行会从最后保存的位置继续。源文件、成片和图集都在本机生成。

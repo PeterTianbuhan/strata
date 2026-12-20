@@ -2,35 +2,88 @@ import * as T from 'three'
 import type {Study} from './model'
 import {smooth} from './parts'
 
+// The selected point lives in its mesh, not in a frame of the animation.
+// Its short path is relative to this assembly, so it survives a page reload.
+export interface Anchor {
+  path:number[]
+  local:T.Vector3
+}
 export class Orbit {
   q=new T.Quaternion()
   zoom=1
   pan=new T.Vector2()
+  // Two points can contribute during a smooth hand-off. Keep their weights
+  // if a drag interrupts the move halfway through.
+  anchors=new Map<Anchor,number>()
   clone(){return new Orbit().copy(this)}
-  copy(o:Orbit){this.q.copy(o.q);this.zoom=o.zoom;this.pan.copy(o.pan);return this}
+  copy(o:Orbit){
+    this.q.copy(o.q);this.zoom=o.zoom;this.pan.copy(o.pan)
+    if(this.anchors.size||o.anchors.size)this.anchors=new Map(o.anchors)
+    return this
+  }
+  follow(anchor?:Anchor){
+    this.anchors.clear()
+    this.pan.set(0,0)
+    if(!anchor){this.zoom=1;return}
+    this.anchors.set(anchor,1)
+    this.zoom=Math.max(this.zoom,1.92)
+  }
   blendTo(o:Orbit,t:number){
     this.q.slerp(o.q,t)
     this.zoom=T.MathUtils.lerp(this.zoom,o.zoom,t)
     this.pan.lerp(o.pan,t)
-    if(Math.abs(this.zoom-o.zoom)+this.pan.distanceTo(o.pan)+this.q.angleTo(o.q)<.0002){
+    let distance=0
+    if(this.anchors.size||o.anchors.size){
+      for(const a of o.anchors.keys())if(!this.anchors.has(a))this.anchors.set(a,0)
+      for(const [a,f] of this.anchors){
+        const target=o.anchors.get(a)??0
+        const v=T.MathUtils.lerp(f,target,t)
+        if(v<.00001&&!target)this.anchors.delete(a)
+        else this.anchors.set(a,v)
+        distance+=Math.abs(target-v)
+      }
+    }
+    if(Math.abs(this.zoom-o.zoom)+this.pan.distanceTo(o.pan)+this.q.angleTo(o.q)+distance<.0002){
       this.copy(o)
       return false
     }
     return true
   }
-  get custom(){return Math.abs(this.q.w)<.99999998||this.zoom!==1||this.pan.lengthSq()>.00000001}
+  get custom(){return this.anchors.size>0||Math.abs(this.q.w)<.99999998||this.zoom!==1||this.pan.lengthSq()>.00000001}
   url(){
     if(!this.custom)return ''
-    const vals=[...this.q.toArray(),this.zoom,this.pan.x,this.pan.y]
-    return '/'+vals.map(n=>Math.round(n*100000)/100000).join(',')
+    const rounded=(n:number)=>Math.round(n*100000)/100000
+    // A full turn negates a unit quaternion. Keep one spelling for both
+    // representations so a bookmarked camera returns to the same address.
+    const sign=rounded(this.q.w)<0?-1:1
+    const vals=[...this.q.toArray().map(v=>v*sign),this.zoom,this.pan.x,this.pan.y]
+    let str='/'+vals.map(rounded).join(',')
+    for(const [a,f] of this.anchors){
+      const coords=a.local.toArray().map(n=>Math.round(n*1e7)/1e7)
+      str+='!'+[a.path.join('.'),...coords,rounded(f)].join(',')
+    }
+    return str
   }
   static fromUrl(str?:string){
     const o=new Orbit()
-    const nums=str?.split(',').map(Number)
+    if(!str)return o
+    const [angles,...anchors]=str.split('!')
+    const nums=angles.split(',').map(Number)
     if(nums?.length===7&&nums.every(n=>Number.isFinite(n)&&Math.abs(n)<=6)){
       o.q.fromArray(nums).normalize()
       o.zoom=T.MathUtils.clamp(nums[4],.65,4)
       o.pan.set(nums[5],nums[6]).clampScalar(-.83,.83)
+      let available=1
+      for(const encoded of anchors.slice(0,8)){
+        const [route,...parts]=encoded.split(',')
+        const path=route.split('.').map(Number),v=parts.map(Number)
+        if(v.length!==4||!v.every(n=>Number.isFinite(n)&&Math.abs(n)<1e5)||
+          path.length>48||!path.every(k=>Number.isInteger(k)&&k>=0&&k<1e5))continue
+        const weight=Math.min(available,v[3])
+        if(weight<=0)continue
+        o.anchors.set({path,local:new T.Vector3(v[0],v[1],v[2])},weight)
+        available-=weight
+      }
     }
     return o
   }
@@ -77,6 +130,16 @@ export function compose(node:Study,progress:number,aspect:number,orbit=new Orbit
     }
   }
   const focus=center.applyQuaternion(rotation)
+  if(orbit.anchors.size){
+    const origin=focus.clone()
+    for(const [{path,local},weight] of orbit.anchors){
+      let mesh:T.Object3D|undefined=node.body
+      for(const index of path)mesh=mesh?.children[index]
+      if(!mesh)continue
+      const delta=local.clone().applyMatrix4(mesh.matrixWorld).sub(origin)
+      if(delta.length()<span*Math.max(2,aspect*1.25))focus.addScaledVector(delta,weight)
+    }
+  }
   rotation.multiply(orbit.q)
   return {focus,rotation,span,zoom:orbit.zoom,pan:orbit.pan.clone(),
     rack:shot.rack??0,bounce:shot.bounce??0,diffuse:shot.diffuse??0,exposure:shot.exposure??.87,tint:new T.Vector3(...(shot.tint??[0,0,0])),opening:progress}
