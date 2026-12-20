@@ -1,0 +1,70 @@
+import {launch} from './browser.mjs'
+import assert from 'node:assert/strict'
+import {resolve} from 'node:path'
+import {pathToFileURL} from 'node:url'
+const browser=await launch()
+try{
+  const url=process.argv[2]??pathToFileURL(resolve('Strata.html')).href
+  const page=await browser.newPage({hasTouch:true,isMobile:true,reducedMotion:'reduce',viewport:{width:390,height:844}})
+  if(process.env.TRACE){
+    page.on('console',m=>console.log(m.text()))
+    await page.addInitScript(()=>{for(const kind of ['pointerdown','pointermove','pointerup','lostpointercapture','pointercancel'])window.addEventListener(kind,e=>console.log(kind,e.pointerId,e.clientX,e.clientY,location.hash))})
+  }
+  const session=await page.context().newCDPSession(page)
+  const errors=[]
+  page.on('pageerror',e=>errors.push(e.message))
+  const send=async(type,...pts)=>{
+    const touchPoints=pts.map(([x,y,id],i)=>({x,y,id:id??i+1,radiusX:6,radiusY:6,force:.6}))
+    await session.send('Input.dispatchTouchEvent',{type,touchPoints})
+  }
+  async function wait(node,p=0){
+    try{
+      await page.waitForFunction(([node,p])=>{
+        const e=document.querySelector('canvas')?.dataset
+        return e?.ready==='yes'&&e.node===node&&Math.abs(Number(e.progress)-p)<.002
+      },[node,p],{timeout:3000})
+    }catch(e){console.error('Reached',page.url(),'wanted',node,p);throw e}
+    const route=page.url().split('#').at(-1)
+    console.log(route)
+    return route
+  }
+  async function pair(a,b,c,d,trail=false){
+    await send('touchStart',a,b)
+    for(let i=1;i<=10;i++){
+      const step=(f,t)=>f.map((x,j)=>x+(t[j]-x)*i/10)
+      await send('touchMove',step(a,c),step(b,d))
+    }
+    if(trail){
+      await send('touchEnd',c)
+      await send('touchMove',[d[0]+21,d[1]+26,2])
+    }
+    await send('touchEnd')
+  }
+  await page.goto(url+'#package/0')
+  await wait('package')
+  await send('touchStart',[110,391])
+  await send('touchMove',[153,391])
+  await send('touchMove',[270,391])
+  await send('touchEnd')
+  assert.equal(await wait('package'),'package/0/0,-1,0,0,1,0,0')
+  // Pinch, release one finger and drag the remaining finger before letting go.
+  await pair([138,390],[252,390],[81,400],[309,400],true)
+  const close=await wait('package')
+  assert.ok(close.startsWith('package/0/0,-1,0,0,2,0,'))
+  // Two-finger translation pans without changing orientation or magnification.
+  await pair([110,370],[240,370],[165,389],[295,389])
+  const panned=await wait('package')
+  assert.notEqual(panned,close)
+  assert.ok(panned.startsWith('package/0/0,-1,0,0,2,'))
+  await send('touchStart',[150,450],[250,451])
+  await send('touchEnd')
+  assert.equal(await wait('package'),'package/0')
+  await pair([132,683],[245,691],[130,104],[249,112],true)
+  assert.equal(await wait('package',1),'package/1')
+  await pair([101,140],[265,133],[109,685],[272,678])
+  assert.equal(await wait('package'),'package/0')
+  await pair([121,340],[251,347],[129,450],[248,457])
+  await wait('board',1)
+  assert.deepEqual(errors,[])
+  console.log('OK, touch rotation, two-finger zoom, pan, reset, assembly, parent and staggered release')
+}finally{await browser.close()}

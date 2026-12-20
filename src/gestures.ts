@@ -16,11 +16,14 @@ interface Actions {
   ascend:()=>void
   hasParent:()=>boolean
 }
-type Drag={x:number,y:number,originX:number,originY:number,progress:number,kind:'orbit'|'slide'|'scrub',moved:boolean}
+type Drag={x:number,y:number,originY:number,progress:number,kind:'orbit'|'slide'|'scrub'|'released',moved:boolean}
 export function gestures(canvas:HTMLCanvasElement,api:Actions){
   const pointers=new Map<number,Drag>()
   const {live,target}=api
-  let lastWheel=0,reverse=0,backwards=0,pinch=0
+  let lastWheel=0,reverse=0,backwards=0
+  let pair:{originY:number,x:number,y:number,span:number,
+    start:number,mode:'wait'|'pinch'|'scrub'|'slide',progress:number}|null=null
+  let pending=0
   const vector=new Vector3(),delta=new Quaternion()
   function spin(dx:number,dy:number) {
     // Drag in screen space. The two axes follow the camera across the poles
@@ -42,6 +45,54 @@ export function gestures(canvas:HTMLCanvasElement,api:Actions){
     target.zoom=z
     api.darken()
     api.wake()
+  }
+  function slide(dx:number,dy:number){
+    target.pan.x+=dx/innerWidth;target.pan.y+=dy/innerHeight
+    target.pan.clampScalar(-.83,.83)
+  }
+  function reset(){
+    target.copy(new Orbit())
+    api.darken()
+    api.wake()
+  }
+  // Updating the centroid once per animation frame avoids interpreting the
+  // first pointermove of a two-finger swipe as a pinch. Lock the gesture until
+  // both fingers lift so a slight change of span cannot also open a part.
+  function movePair(){
+    cancelAnimationFrame(pending)
+    pending=0
+    if(!pair||pointers.size!==2||api.busy())return
+    const [a,b]=pointers.values()
+    const x=(a.x+b.x)*.5,y=(a.y+b.y)*.5
+    const dx=x-pair.x,dy=y-pair.y
+    const span=Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))
+    if(pair.mode==='wait'){
+      const pinch=Math.abs(span-pair.span)
+      if(Math.max(pinch,Math.abs(dx),Math.abs(dy))<7)return
+      if(pinch>Math.max(Math.abs(dx),Math.abs(dy))*.95)pair.mode='pinch'
+      else if(Math.abs(dx)>Math.abs(dy)*1.12)pair.mode='slide'
+      else pair.mode='scrub'
+    }
+    if(pair.mode==='scrub')api.scrub(-dy/(innerHeight*.555))
+    else {
+      if(pair.mode==='pinch')zoom(span/pair.span,pair.x,pair.y)
+      slide(dx,dy)
+    }
+    pair.span=span;pair.x=x;pair.y=y
+    api.wake()
+  }
+  // macOS Safari reports trackpad pinch events separately from wheel events.
+  let safariScale=1
+  for(const type of ['gesturestart','gesturechange','gestureend']){
+    canvas.addEventListener(type,e=>{
+      e.preventDefault()
+      if(pointers.size||api.busy())return
+      const g=e as Event & {scale:number,clientX?:number,clientY?:number}
+      if(type==='gesturestart')safariScale=1
+      if(type!=='gesturechange'||!Number.isFinite(g.scale)||g.scale<=0)return
+      zoom(g.scale/safariScale,g.clientX,g.clientY)
+      safariScale=g.scale
+    },{passive:false})
   }
   canvas.addEventListener('wheel',e=>{
     if(e.metaKey)return
@@ -72,15 +123,16 @@ export function gestures(canvas:HTMLCanvasElement,api:Actions){
     if(api.busy()||pointers.size>=2||e.button>2)return
     api.darken()
     canvas.setPointerCapture(e.pointerId)
-    pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,originX:e.clientX,originY:e.clientY,
+    pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,originY:e.clientY,
       kind:e.shiftKey?'scrub':e.button!==0||e.altKey?'slide':'orbit',progress:api.progress(),moved:false})
     if(pointers.size===2){
       const [a,b]=Array.from(pointers.values())
       a.moved=b.moved=true
-      a.progress=b.progress=api.progress()
-      a.originY=a.y;b.originY=b.y
-      pinch=Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))
+      const x=(a.x+b.x)*.5,y=(a.y+b.y)*.5
+      pair={originY:y,x,y,span:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y)),
+        progress:api.progress(),start:performance.now(),mode:'wait'}
       api.pause()
+      target.copy(live)
     }
   })
   canvas.addEventListener('pointermove',e=>{
@@ -90,6 +142,7 @@ export function gestures(canvas:HTMLCanvasElement,api:Actions){
       if(e.pointerType==='mouse'&&!pointers.size)api.hover(e.clientX,e.clientY)
       return
     }
+    if(start.kind==='released'&&!pair)return
     if(!start.moved){
       if(Math.hypot(e.clientX-start.x,e.clientY-start.y)<4)return
       start.moved=true
@@ -100,29 +153,32 @@ export function gestures(canvas:HTMLCanvasElement,api:Actions){
     start.x=e.clientX;start.y=e.clientY
     canvas.style.cursor='grabbing'
     if(pointers.size===2){
-      const [a,b]=Array.from(pointers.values())
-      const dist=Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))
-      const movement=a.y+b.y-a.originY-b.originY
-      if(Math.abs(dist/pinch-1)>.004){
-        zoom(dist/pinch)
-        pinch=dist
-      }
-      if(Math.abs(movement)>4) api.scrub(-dy/(innerHeight*1.11))
+      if(!pending)pending=requestAnimationFrame(movePair)
+      return
     }else if(start.kind==='scrub')api.scrub(-dy/(innerHeight*.62))
     else if(start.kind==='slide') {
-      target.pan.x+=dx/innerWidth;target.pan.y+=dy/innerHeight
-      target.pan.clampScalar(-.83,.83)
+      slide(dx,dy)
     }else spin(dx,dy)
     api.wake()
   })
   function end(e:PointerEvent){
     const start=pointers.get(e.pointerId)
     if(!start)return
+    if(pair)movePair()
     pointers.delete(e.pointerId)
     api.darken()
-    if(e.type==='pointerup'&&!api.busy()){
+    if(pair){
+      // A finger which trails the first release should never spin the scene.
+      for(const drag of pointers.values())drag.kind='released'
+      const ended=pair
+      pair=null
+      if(e.type==='pointerup'&&!api.busy()){
+        if(ended.mode==='scrub'&&ended.progress===0&&ended.y>ended.originY+55&&api.hasParent())api.ascend()
+        if(ended.mode==='wait'&&performance.now()-ended.start<320)reset()
+      }
+    }else if(e.type==='pointerup'&&!api.busy()){
       if(!start.moved&&start.kind==='orbit')api.activate(e.clientX,e.clientY)
-      else if((start.kind==='scrub'||pointers.size===1)&&start.progress===0&&
+      else if(start.kind==='scrub'&&start.progress===0&&
         e.clientY>start.originY+55&&api.hasParent())api.ascend()
     }
     if(!pointers.size)api.wake()
@@ -131,5 +187,5 @@ export function gestures(canvas:HTMLCanvasElement,api:Actions){
   canvas.addEventListener('pointercancel',end)
   canvas.addEventListener('lostpointercapture',end)
   canvas.addEventListener('pointerleave',()=>{if(!pointers.size)api.darken()})
-  return {pressed:()=>pointers.size>0,zoom,reset:()=>{target.copy(new Orbit());api.darken();api.wake()}}
+  return {pressed:()=>pointers.size>0,zoom,reset}
 }
