@@ -76,7 +76,11 @@
 - USB 线屏蔽结构参考 [USB-IF 线缆规范](https://usb.org/sites/default/files/CabConn_3_0_Compliance_Document_20101020.pdf#page=20)。
 - 电源参考 [Corsair SF750](https://www.corsair.com/ww/en/explorer/diy-builder/power-supply-units/sf750sf850sf1000-platinum-atx-31-everything-you-need-to-know/)、[HardZone 拆机](https://hardzone.es/reviews/fuentes-alimentacion/corsair-sf750/)、[Cybenetics 元件清单](https://gzhls.at/blob/ldb/5/b/7/9/9f5d5e7b69bf59554912b639afe463ea63c4.pdf#page=4) 和 [Nichicon 铝电解电容结构](https://www.nichicon.co.jp/english/products/pdf/aluminum-e.pdf#page=4)。
 
-## 本地开发
+## 发布与本地开发
+
+线上作品和图集由同一份源码构建。`npm run pages` 生成 `output/pages/`，根目录是互动版，`gallery/` 是可点入场景的图集。部署到其他域名时可设置 `PAGES_URL` 为包含项目路径的 HTTPS 网址，用于站外分享预览。两个页面都使用相对路径，可以放进子目录。
+
+GitHub Pages 从 `main` 分支构建。工作流只上传 `output/pages/`。影片和壁纸原图单独放在 Releases 里。更新机位后，重新输出原图，再运行 `node tools/gallery.mjs --refresh` 更新仓库内的横竖版缩略图。普通的 `node tools/gallery.mjs` 只更新本地图集。
 
 使用 Node.js 22.12 以上和 npm。第一次运行 `npm ci`。运行 `npm run dev -- --port 5070` 后在浏览器里打开 [127.0.0.1:5070](http://127.0.0.1:5070/)。`npm run lint` 做静态检查，`npm run build` 生成可直接分发的单文件 Strata.html 和 dist/index.html。构建时保留 Three.js 许可证，网页不依赖外部脚本、字体、图片或服务。
 
