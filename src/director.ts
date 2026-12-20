@@ -141,7 +141,11 @@ export class Director {
     if(!view||!this.current.branches.length)return
     const cam=this.studio.camera
     this.ray.setFromCamera(new T.Vector2(2*x/innerWidth-1,1-2*y/innerHeight),cam)
-    const hits=this.ray.intersectObjects(this.current.body.children,true)
+    // Raycaster itself also visits hidden meshes. Skip sealed subassemblies,
+    // such as an entire micrograph under a die or the wick inside a tube.
+    const visible:T.Object3D[]=[]
+    this.current.body.traverseVisible(o=>{if(o instanceof T.Mesh)visible.push(o)})
+    const hits=this.ray.intersectObjects(visible,false)
     for(const h of hits) {
       let o=h.object
       if(!o.visible)continue

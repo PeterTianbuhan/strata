@@ -1,3 +1,4 @@
+import {Euler} from 'three'
 import {Orbit} from './camera'
 import {gestures} from './gestures'
 import {Director} from './director'
@@ -221,14 +222,22 @@ fromURL()
 
 // Deterministic access for contact sheets in the local development build only.
 let inspection=stillFrame
-if(import.meta.env.DEV)Object.assign(window,{studio,director,draw:(n:number,id:string,next?:string)=>{
+if(import.meta.env.DEV)Object.assign(window,{studio,director,draw:(n:number,route:string,next?:string)=>{
+  const [id,params]=route.split('@')
   if(raf)cancelAnimationFrame(raf)
   raf=0
   glide=cross=null
   const dest=director.catalog.get(id)!
   if(director.current!==dest)director.select(dest)
   p=target=n;director.spotGain=hover=0
-  inspection=next?()=>director.bridge(director.catalog.get(next)!,n):()=>director.draw(n)
+  const test=new Orbit()
+  if(params){
+    const [az=0,el=0,bank=0,zoom=1,x=0,y=0]=params.split(',').map(Number)
+    const rad=Math.PI/180
+    test.q.setFromEuler(new Euler(el*rad,az*rad,bank*rad,'YXZ'))
+    test.zoom=zoom;test.pan.set(x,y)
+  }
+  inspection=next?()=>director.bridge(director.catalog.get(next)!,n,test):()=>director.draw(n,test)
   inspection()
   canvas.dataset.ready='yes'
   cancelPolish()

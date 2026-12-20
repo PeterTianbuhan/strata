@@ -12,6 +12,8 @@ function lightTent(renderer:T.WebGLRenderer) {
     [.61,-.65,.69, -.41,.86,.23,.11, 2.4,2.35,2.2],
     [.65,-.45,.46, -.28,1.35,.022,.008, 6.4,6.6,7.5],
     [1,.33,.04, .08,.14,1.2,.045, 7.8,6.2,4.9],
+    [.09,.33,-1, .57,1.24,.19,.135, 2.36,2.61,3.17],
+    [-.78,-.53,-.7, -.21,.39,.27,.11, 2.75,3.1,3.43],
     [-.54,-.39,-.74, -.28,.52,.55,.23, 1.2,1.28,1.6],
     [-.95,-.24,.12, .28,.78,.029,.01, 7.2,7.8,8.3],
     [.03,.12,1, -.25,.52,.34,.29, .63,.7,.78],
@@ -127,6 +129,7 @@ void main(){
 export class Studio {
   renderer:T.WebGLRenderer
   scene=new T.Scene()
+  fill=new T.DirectionalLight(0xdeeaff,.32)
   camera=new T.PerspectiveCamera(18,1,10,3000)
   key=new T.DirectionalLight(0xfff6ea,1.67)
   size=new T.Vector2()
@@ -134,7 +137,7 @@ export class Studio {
   accum: T.WebGLRenderTarget
   display:T.Mesh<T.PlaneGeometry,T.ShaderMaterial>
   private index=-1
-  aperture=.024
+  aperture=.012
   quad:T.Mesh<T.PlaneGeometry,T.ShaderMaterial>
   screen=new T.OrthographicCamera(-1,1,1,-1,0,2)
   constructor(canvas: HTMLCanvasElement) {
@@ -151,7 +154,7 @@ export class Studio {
     this.scene.add(this.key,this.key.target)
     const rim=new T.DirectionalLight(0xd7e9ff,1.5)
     rim.position.set(1,2,-2)
-    this.scene.add(rim)
+    this.scene.add(rim,this.fill)
     const target = this.target=new T.WebGLRenderTarget(4,4,{
       samples:4,type:gl.extensions.has('EXT_color_buffer_float')?T.HalfFloatType:T.UnsignedByteType,depthTexture:new T.DepthTexture(4,4,T.UnsignedIntType),
       minFilter:T.LinearFilter,magFilter:T.LinearFilter,generateMipmaps:false
@@ -210,6 +213,8 @@ export class Studio {
       key.position.x+=Math.cos(3*theta)*span*.115
       key.position.y+=Math.sin(3*theta)*span*.115
     }
+    this.fill.position.set(.63,.82,1.54).applyQuaternion(cam.quaternion)
+    this.fill.intensity=.25+1.2*T.MathUtils.smoothstep(-this.fill.position.z,-.82,.94)
     key.target.position.copy(focus)
     const sh=key.shadow.camera
     const w=span*Math.max(.88,cam.aspect*.64)

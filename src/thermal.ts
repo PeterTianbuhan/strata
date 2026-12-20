@@ -152,6 +152,15 @@ function fins(){
     box(front,M.carbon,left+right,.37,8.58,(right-left)/2,y,15.22,.124)
     box(front,carbon,left+right,.63,.25,(right-left)/2,y,19.38,.088)
   }
+  // Folded lips continue behind the four exhaust apertures at the bracket.
+  for(let i=0;i<59;i++){
+    const y=(i-29)*1.228
+    box(front,M.carbon,7.94,.392,16.21,-117.16,y,22.85,.087)
+    box(front,carbon,.45,.456,16.5,-121.03,y,22.85,.067)
+  }
+  for(const side of [1,-1]){
+    box(front,M.graphite,7.9,73.4,.538,-117.16,0,22.82+side*8.17,.136)
+  }
   for(const y of [-41.65,41.65]){
     box(front,M.smoke,95,2.79,.64,-55,y,10.86,.22)
     for(let j=0;j<12;j++)box(front,M.steel,.81,3.24,.57,-99+j*8,y,10.87,.13)
@@ -173,6 +182,12 @@ function fins(){
     const panel=plate(rear,carbon,outline,.329,x,0,0,.047,2,1)
     panel.rotation.y=Math.PI/2
     box(rear,M.graphite,.55,half*2,.25,x,0,19.47,.075)
+    const height=Math.min(44.69,1.071*Math.max(0,(x-2.5)),44.72-.158*Math.max(0,x-104.8)**2)
+    if(height>1.54){
+      const lower=x<42?4.75:3.84
+      box(rear,M.carbon,.376,height*2,lower+4.18,x,0,(lower-4.18)*.5,.129)
+      box(rear,carbon,.486,height*2,.52,x,0,-4.012,.194)
+    }
   }
   return [batch(front),batch(rear)]
 }

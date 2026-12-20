@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {group, batch, box, circle, plate, rectangle, smooth, tau, type Parent} from './parts'
+import {group, batch, box, circle, disc, ring, plate, rectangle, smooth, tau, type Parent} from './parts'
 import {metal as M, finish, mark} from './surfaces'
 import {study, attach, envelope} from './model'
 import {fan} from './fan'
@@ -8,6 +8,7 @@ import {screw} from './fasteners'
 const alloy=finish(0x787974,.295,.88,1.25)
 const anodized=finish(0x313336,.405,.55,.94)
 const fanX=70.3
+const lining=finish(0x232428,.433,.68,.52)
 
 // These lobes and the rounded notch at the waist define the two continuous
 // surfaces of the cast aluminium surround. Also used on the reverse side.
@@ -93,8 +94,21 @@ function sides(p:Parent) {
         end.closePath()
         plate(g,alloy,end,33.91,0,0,15,.49,16,4)
       }
-    }else plate(g,alloy,s,33.91,0,0,15,.49,16,4)
+    }else{
+      plate(g,alloy,s,33.91,0,0,15,.49,16,4)
+      box(g,lining,.69,67,32.9,117.45,0,15,.245)
+      for(const y of [-32,32]){
+        const plug=group(g,120.93,y,9)
+        plug.rotation.y=tau/4
+        disc(plug,M.obsidian,1.69,.1,0,0,.041,48)
+        ring(plug,M.steel,1.706,.116,0,0,.086,48)
+        disc(plug,lining,1.27,.08,0,0,.118,44)
+        ring(plug,M.nickel,1.086,.066,0,0,.166,40)
+        disc(plug,M.black,.97,.043,0,0,.196,36)
+      }
+    }
     for(const side of [-1,1]) {
+      box(g,lining,56.22,.66,33.24,76.63,46.443*side,15,.29)
       const rail=group(g,0,46.5*side,15)
       box(rail,M.graphite,3.6,2,31,52.3,0,0,.38)
       for(const v of [-12.5,12.5])screw(rail,52.28,0,v,.61)
@@ -190,7 +204,16 @@ export function backplate() {
     const h=Math.min(89,1.96*(x-3),87-.16*Math.max(0,x-105)**2)
     box(trim,M.graphite,.67,h,.96,x,0,-3.52,.26)
   }
-  const word=mark(g,'RTX 5070',21,5.9,-22.9,32.3,-3.63,'#ccc9c2',600)
-  word.rotation.set(Math.PI,0,.78,'XYZ')
+  const word=mark(g,'RTX 5070',23.26,4.85,-22.9,33.96,-4.321,'#aaa9a8',500)
+  word.rotation.set(0,Math.PI,-2.36,'YXZ')
+  const maker=mark(g,'NVIDIA',6.34,1.49,-36.87,-37.78,-4.985,'#535355',700)
+  maker.rotation.set(0,Math.PI,-.783,'YXZ')
+  // Broken arcs on the inside surround the threaded mounting bosses.
+  for(const [x,y] of [[-65,23],[-65,-23],[-19,23],[-19,-23],[-109,40],[-109,-40]]){
+    if(Math.abs(x)<Math.abs(y)+6)continue
+    disc(g,M.graphite,2.71,.72,x,y,-1.82,32)
+    ring(g,M.smoke,2.43,.178,x,y,-1.44,32)
+    disc(g,M.black,.89,.13,x,y,-1.406,24)
+  }
   return batch(g)
 }

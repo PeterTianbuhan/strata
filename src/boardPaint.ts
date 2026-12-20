@@ -140,3 +140,45 @@ export function laminateUV(g:T.BufferGeometry) {
   const pos=g.getAttribute('position'),uv=g.getAttribute('uv')
   for(let i=0;i<pos.count;i++)uv.setXY(i,(pos.getX(i)+120)/160,(pos.getY(i)+48)/96)
 }
+
+export function reverseMask(){
+  const map=etching(2048,1229,c=>{
+    // Planar projection on the solder side. Reflected printing reads in the
+    // same direction as the neighbouring marks when seen from underneath.
+    c.scale(12.8,12.8)
+    c.translate(120,48)
+    c.fillStyle='#131518'
+    c.fillRect(-120,-48,160,97)
+    tracks(c,4319,false,1)
+    c.save();c.translate(chipX,0);c.scale(-1,1)
+    const rnd=random(2466)
+    for(let side=0;side<4;side++){
+      c.rotate(tau/4)
+      for(let i=0;i<39;i++)for(let j=0;j<7;j++){
+        if(rnd()<.16)continue
+        const x=(i-19)*.91,y=12.65+j*.944
+        c.fillStyle=rnd()<.66?'#484443':'#554721'
+        c.beginPath();c.arc(x,y,.195,0,tau);c.fill()
+        c.fillStyle='#0c0e0f';c.beginPath();c.arc(x,y,.082,0,tau);c.fill()
+      }
+    }
+    c.strokeStyle='#9f9983';c.lineWidth=.083
+    c.strokeRect(-12.4,-12.4,24.8,24.8)
+    c.restore()
+    for(const [x,y] of mounts){
+      c.strokeStyle='#a29c83';c.lineWidth=.142
+      c.beginPath();c.arc(x,-y,3.14,0,tau);c.stroke()
+    }
+    c.save();c.translate(-80,31);c.scale(-1,1)
+    c.fillStyle='#bcb9ac';c.font='1.2px Menlo,monospace'
+    c.fillText('PG  01   REV A',0,0)
+    for(let i=0;i<56;i++)c.fillRect(i*.25,1,.047+.155*rnd(),2.49)
+    for(let j=0;j<19;j++)for(let i=0;i<19;i++){
+      if(rnd()>.5||j===0||i===18)c.fillRect(i*.262-5.96,j*.262-1,.266,.266)
+    }
+    c.restore()
+  })
+  const m=finish(0xffffff,.478,.42,.62)
+  m.map=map;m.bumpMap=map;m.bumpScale=.013
+  return m
+}
