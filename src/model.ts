@@ -19,6 +19,7 @@ export interface Study {
   bounds: Box[]
   lens?:boolean
   hitArea?:T.Object3D[]
+  pick?:(object:T.Object3D)=>void
 }
 export interface Box {
   o:T.Object3D

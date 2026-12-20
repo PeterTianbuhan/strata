@@ -142,7 +142,7 @@ function ascend(){
 function activate(x:number,y:number){
   if(cross)return
   if(p<.999){glideTo(1);return}
-  const hit=director.hit(x,y)
+  const hit=director.hit(x,y,true)
   if(hit)enter(hit)
   else glideTo(0)
 }

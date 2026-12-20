@@ -98,7 +98,7 @@ export class Director {
       // Approach the original surface first. Only the small sample comes up
       // through it. The wider field drops out of focus behind the section.
       branch.body.visible=true
-      const retreat=smooth(.26,.97,t)**2
+      const retreat=smooth(.411,.979,t)**2
       const removed=new Map<T.Object3D,T.Vector3>()
       for(const o of parent.body.children) {
         if(o===branch.body)continue
@@ -108,7 +108,13 @@ export class Director {
           // Pull the already separated routing layers away parallel to the
           // stack. Moving them down would put them straight through the lens.
           o.position.z+=smooth(0,.63,t)*1.7*a.span/parentScale
-        }else o.position.z-=retreat*12*b.span/parentScale
+        }else {
+          // Keep the same surface feature directly behind the rising sample.
+          // This is especially visible on the two independently tilted dies.
+          const normal=new T.Vector3(0,0,1).applyQuaternion(v.rotation)
+          normal.applyQuaternion(parent.body.getWorldQuaternion(new T.Quaternion()).invert())
+          o.position.addScaledVector(normal,-retreat*10*b.span/parentScale)
+        }
       }
       this.paint(v)
       for(const [o,pos] of removed)o.position.copy(pos)
@@ -136,7 +142,7 @@ export class Director {
     this.paint(v)
     for(const [o,origin] of undo)o.position.copy(origin)
   }
-  hit(x:number,y:number) {
+  hit(x:number,y:number,activate=false) {
     const view=this.view
     if(!view||!this.current.branches.length)return
     const cam=this.studio.camera
@@ -153,6 +159,7 @@ export class Director {
       if(!o.visible)continue
       const dest=this.current.branches.find(b=>b.body===o||b.lens||b.hitArea?.includes(o))
       if(dest){
+        if(activate)dest.pick?.(o)
         this.spot.position.copy(h.point).addScaledVector(this.ray.ray.direction,-view.span*.20)
         return dest
       }

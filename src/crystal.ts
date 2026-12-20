@@ -38,7 +38,7 @@ export function deposited(color:number,roughness:number,metalness:number,scale:n
   material.customProgramCacheKey=()=>'deposited'
   material.onBeforeCompile=shader=>{
     shader.uniforms.facets={value:facetMap}
-    shader.uniforms.layer={value:new T.Vector4(scale,grain,film,phase)}
+    shader.uniforms.layer={value:new T.Vector4(scale*1.85,grain*.536,film,phase)}
     shader.vertexShader='varying vec3 facetPos;\n'+shader.vertexShader.replace('#include <project_vertex>',`
       facetPos=position;
       #ifdef USE_INSTANCING

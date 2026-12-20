@@ -3,11 +3,12 @@ import {batch,box,circle,disc,group,lathe,plate,random,smooth,tau, type Parent} 
 import {metal as M,finish,mark} from './surfaces'
 import {chipX,mounts,boardPath,laminateSurface,laminateUV,memorySites,reverseMask} from './boardPaint'
 import {attach,study,envelope} from './model'
+import {memory,replica} from './gddr'
+import {via} from './via'
 import {sockets} from './ports'
 import {gpu} from './silicon'
 import {screw} from './fasteners'
 
-const graphite=finish(0x1f2429,.54,.22,.5)
 const ferrite=finish(0x44464b,.43,.58,.65)
 const mlcc=finish(0x936640,.36,.41)
 const terminal=finish(0xad9c85,.34,.84)
@@ -182,59 +183,68 @@ export function bareBoard(){
         if(x<4)disc(layer,M.copper,.31,.625,x,y,0,8)
       }
     }
+    if(i===0){
+      lathe(layer,M.gold,[[.17,-.075],[.327,-.075],[.327,.159],[.178,.159],[.17,-.075]],-79.4,10.75,0,32)
+      disc(layer,M.black,.167,.076,-79.4,10.75,.105,32)
+    }
     layers.push(batch(layer))
     node.bounds.push(envelope(layer,[154,89,.52],[-40,0,0]))
   }
+  const detail=attach(node,via(),-79.4,10.75)
   node.frame=(t,portrait)=>{
     const a=smooth(0,.9,t)
     for(let i=0;i<5;i++){
       layers[i].position.z=.707-i*.355+(2-i)*(34+18*portrait)*smooth(.037*i,.8+.05*i,t)
     }
+    detail.position.z=layers[0].position.z-.724
     return {az:-29-14*a+34*a*portrait,el:17+45*a,bank:-2-19*a+portrait*(43-29*a),fill:.804+.06*portrait,exposure:1.02,tint:[.31,.05,0]}
   }
   return node
-}
-function memory(){
-  const bank=group()
-  for(const [x,y] of memorySites){
-    const g=group(bank,x,y,0)
-    if(x<chipX-17)g.rotation.z=tau/4
-    if(x>chipX+17)g.rotation.z=-tau/4
-    box(g,M.resin,14,12.13,.35,0,0,1.32,.124)
-    box(g,graphite,13.83,11.96,.98,0,0,1.96,.185)
-    disc(g,M.steel,.39,.065,-5.92,4.93,2.46,14)
-    mark(g,'SAMSUNG',7.5,1.51,0,1.74,2.47,'#888682',600)
-    mark(g,'K4VAF325ZC',8.2,1.21,0,-.39,2.47,'#8b8b85',500,true)
-    mark(g,'GDDR7',5.5,1.15,0,-2.42,2.47,'#888986',500,true)
-    for(const side of [-1,1])for(let i=0;i<10;i++){
-      disc(g,M.nickel,.24,.34,(i-4.5)*1.27,side*5.09,1.03,8)
-    }
-  }
-  return batch(bank)
 }
 export function board(){
   const node=study('board','图形电路板')
   const laminate=attach(node,bareBoard()),pack=attach(node,gpu(),chipX)
   const outputs=attach(node,sockets(),-122.46)
-  const pop=population(),vram=memory(),link=daughter(),bolts=group()
-  node.body.add(pop,vram,link,bolts)
+  const pop=population(),link=daughter(),bolts=group()
+  const dram=memory()
+  const vram=[attach(node,dram),...memorySites.slice(1).map(()=>replica())]
+  node.body.add(pop,...vram.slice(1),link,bolts)
+  // Swap the detailed package into the selected physical socket. The other
+  // five use the identical exterior, without five copies of the micro-world.
+  const detailed=vram[0]
+  dram.hitArea=vram.slice(1)
+  dram.pick=o=>{
+    const slot=vram.findIndex(g=>g===o),prior=vram.indexOf(detailed)
+    if(slot>=0&&slot!==prior)[vram[prior],vram[slot]]=[vram[slot],detailed]
+  }
   node.branches[0].hitArea=[pop,link,bolts]
   for(const [x,y] of mounts)screw(bolts,x,y,1.68,.88,3.7)
   batch(bolts)
   node.bounds=[envelope(outputs,[9,84,14],[8.14,0,-5.6]),envelope(laminate,[154,89,1.7],[-40,0,0]),envelope(pop,[154,89,11],[-40,.5,5]),
-    envelope(pack,[39,39,4],[0,0,2]),envelope(vram,[68,49,2],[chipX,9,1.7]),
+    envelope(pack,[39,39,4],[0,0,2]),...vram.map(g=>envelope(g,[14,12.1,1.89],[0,0,1.64])),
     envelope(link,[93,17,3]),envelope(bolts,[133,82,4],[-45,0,0])]
   node.frame=(t,portrait)=>{
     const a=smooth(0,.95,t),b=smooth(.15,1,t)
-    pack.position.z=b*(77+53*portrait)+10*a
+    pack.position.z=b*(72+62*portrait)+10*a
+    pack.position.x=chipX-17.34*b*(1-portrait)
     pack.rotation.x=-.41*b
-    vram.position.z=a*29+(5+19*portrait)*b
-    link.position.set(-42-23*b,-53.53-30*a,-.59-15*b)
+    const bank=smooth(.3,.969,t)
+    vram.forEach((g,i)=>{
+      const [x,y]=memorySites[i]
+      const col=i%2,row=Math.floor(i/2)
+      const targetX=8.56+col*22.26-40*portrait
+      const targetY=16.32-row*19.72+portrait*(12-11*col)
+      g.position.set(x*(1-bank)+targetX*bank,y*(1-bank)+targetY*bank,a*25.8+(10.43+15*portrait)*b)
+      g.rotation.z=(1-bank)*(x<chipX-17?tau/4:x>chipX+17?-tau/4:0)
+      g.rotation.x=-.346*bank
+    })
+    link.position.set(-42-8*b,-53.53-29*a,-.59-15*b)
     bolts.position.z=19*smooth(0,.63,t)
     laminate.position.z=-18*b
     pop.position.z=laminate.position.z
-    outputs.position.set(-122.46-16*a,-3*b,10*a)
-    return {az:-14-24*a+30*portrait*a,el:17+27*b+9*portrait*a,bank:9-16*b+portrait*(32-33*a),fill:.82+.058*portrait,tint:[.1,.085,.012],exposure:1.09}
+    outputs.position.set(-122.46-21*a,8*b,10*a)
+    outputs.rotation.y=-tau/4+.418*b
+    return {az:-14-24*a+30*portrait*a,el:17+27*b+9*portrait*a,bank:9-16*b+portrait*(32-33*a),fill:.857+.036*portrait,tint:[.1,.085,.012],exposure:1.09}
   }
   node.frame(0,0)
   return node

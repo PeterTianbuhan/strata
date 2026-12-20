@@ -123,7 +123,7 @@ void main(){
     color=mix(bg,max(vec3(.009),srgb*1.025-.021),c.a*(1.-smoothstep(4.32,6.88,z/span)));
   }
   float noise=(hash(gl_FragCoord.xy)+hash(gl_FragCoord.yx+13.3)-1.);
-  gl_FragColor=vec4(color+noise*mix(.022,.018,c.a),weight);
+  gl_FragColor=vec4(color+noise*mix(.015,.013,c.a),weight);
 }
 `
 export class Studio {
