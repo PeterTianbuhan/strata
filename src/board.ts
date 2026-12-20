@@ -1,0 +1,191 @@
+import * as T from 'three'
+import {batch,box,circle,disc,group,lathe,plate,random,rectangle,smooth,tau, type Parent} from './parts'
+import {metal as M,finish,mark} from './surfaces'
+import {chipX,mounts,boardPath,laminateSurface,laminateUV,memorySites} from './boardPaint'
+import {attach,study,envelope} from './model'
+import {gpu} from './silicon'
+import {screw} from './fasteners'
+
+const graphite=finish(0x1f2429,.54,.22,.5)
+const ferrite=finish(0x44464b,.43,.58,.65)
+const mlcc=finish(0x936640,.36,.41)
+const terminal=finish(0xad9c85,.34,.84)
+function inductor(p:Parent,x:number,y:number,side:number){
+  box(p,M.solder,6.68,6.1,.68,x,y,1.15,.22)
+  box(p,ferrite,6.71,6.53,4.79,x,y,3.78,.43,2)
+  mark(p,'R15',4.12,1.85,x,y,6.2,'#a9a79f',500,true)
+  const u=x+side*7.25
+  box(p,M.carbon,5.53,4.83,1.18,u,y,1.63,.21)
+  box(p,M.pewter,2.36,3.27,.18,u+.74*side,y,2.24,.09)
+  for(let i=-3;i<=3;i++)box(p,M.solder,.76,.35,.64,u-2.8*side,y+i*.56,1.26,.057)
+  for(let i=0;i<3;i++){
+    const z=x+11.84*side
+    box(p,terminal,1.32,1.43,1.23,z,y+(i-1)*1.91,1.44,.12)
+    box(p,mlcc,1.27,.96,1.25,z,y+(i-1)*1.91,1.51,.07)
+  }
+  const v=x-6.18*side
+  box(p,M.soft,4.52,6.31,2.38,v,y,2.09,.32)
+  box(p,M.solder,4,1.08,1.74,v,y+2.77,1.92,.19)
+  box(p,M.steel,4,1.05,1.67,v,y-2.77,1.92,.21)
+  box(p,M.cream,3.7,.46,.09,v,y+1.95,3.31)
+}
+function smd(p:Parent,x:number,y:number,orient:boolean,type:number){
+  const long=type===0?2.05:1.29,w=long*.54,h=w*.68
+  box(p,type===0?M.solder:terminal,orient?w:long,orient?long:w,h,x,y,.87+h*.5,.063)
+  box(p,type===0?mlcc:M.carbon,orient?w:long*.63,orient?long*.63:w,h+.06,x,y,.92+h*.5,.067)
+}
+function controller(p:Parent,x:number,y:number){
+  box(p,M.soft,6.17,6.17,.91,x,y,1.49,.13)
+  disc(p,M.steel,.26,.07,x-2.23,y+2.13,1.96,12)
+  for(const d of [-1,1])for(let j=0;j<11;j++){
+    box(p,M.solder,.64,.22,.35,x+d*3.04,y+(j-5)*.48,1.17,.034)
+    box(p,M.solder,.22,.64,.35,x+(j-5)*.48,y+d*3.04,1.17,.034)
+  }
+}
+function population(){
+  const g=group()
+  for(let i=0;i<9;i++)inductor(g,-87.4,(i-4)*7.92,-1)
+  for(const y of [-30,-21.9,27])inductor(g,-3.16,y,1)
+  const rnd=random(83)
+  for(const [x,y] of [[-35,-28],[-78,38],[2,38],[-54,-29]])controller(g,x,y)
+  // Reserve the actual land patterns, thermal contacts and mounting keepouts.
+  function free(x:number,y:number){
+    if(x>1+Math.max(0,Math.abs(y)-4)||Math.abs(y)>42)return false
+    if(x<-74.5&&x>-102&&Math.abs(y)<36.8)return false
+    if(x>-11&&x<11&&((y<-16.5&&y>-35)||(y>21&&y<32)))return false
+    if(Math.abs(x-chipX)<20&&Math.abs(y)<20)return false
+    if(y<-35.5&&x>-69&&x<-15)return false
+    if(memorySites.some(([a,b])=>Math.abs(x-a)<8.65&&Math.abs(y-b)<8.65))return false
+    if(mounts.some(([a,b])=>Math.hypot(x-a,y-b)<4.94))return false
+    if([[-35,-28],[-78,38],[2,38],[-54,-29]].some(([a,b])=>Math.abs(x-a)<5&&Math.abs(y-b)<5))return false
+    return true
+  }
+  for(let j=0;j<34;j++)for(let i=0;i<51;i++){
+    const x=-105+i*2.38,y=-40+j*2.42
+    if(!free(x,y)||rnd()<.23)continue
+    smd(g,x,y,(Math.floor(i/4)+Math.floor(j/5))%2===0,rnd()<.42?0:1)
+  }
+  for(const [x,y] of mounts){
+    lathe(g,M.gold,[[2.38,0],[2.38,.93],[1.65,.93],[1.65,-.82],[2.38,-.82],[2.38,0]],x,y,0,28)
+    for(let k=0;k<8;k++){
+      const a=tau*k/8
+      disc(g,M.solder,.16,.055,x+2.64*Math.cos(a),y+2.64*Math.sin(a),.88,8)
+    }
+  }
+  for(let i=0;i<4;i++){
+    const y=(i-1.5)*22.8
+    box(g,M.pewter,8.23,15.51,8.04,-108,y,4.96,.32)
+    for(const d of [-1,1]){
+      box(g,M.graphite,.98,3.45,.11,-109.37,y+d*3.67,9.02,.034)
+      box(g,M.nickel,.56,2.39,.11,-109.37,y+d*3.67,9.07,.035)
+    }
+    for(let j=0;j<10;j++)box(g,M.solder,1.8,.31,.47,-103.48,y+(j-4.5)*.83,1.21,.08)
+  }
+  // Short board-to-board header and the two FPC sockets.
+  box(g,M.carbon,50.74,4.21,2.16,chipX,-40.45,1.9,.43)
+  box(g,M.pewter,48.3,2.69,1.8,chipX,-40.45,2.26,.19)
+  for(let i=0;i<89;i++) box(g,M.gold,.235,2.18,.36,chipX+(i-44)*.52,-40.45,3.11,.051)
+  for(const x of [-91,-21]){
+    box(g,M.soft,9.6,3.6,1.91,x,40,1.86,.27)
+    box(g,M.cream,8.6,1.77,1.3,x,40.93,2.29,.21)
+    for(let i=0;i<9;i++)box(g,M.gold,.29,2.47,.31,x+(.86*i-3.44),39.74,2.42)
+  }
+  const port=group(g,26,35.7,5.42)
+  port.rotation.z=-.33
+  box(port,M.soft,18.86,10.34,8.4,0,0,0,.7)
+  for(let i=0;i<6;i++){
+    box(port,M.solder,1.19,5.66,1.32,(i-2.5)*2.97,-5.57,-3.51,.17)
+    box(port,M.graphite,1.25,9.5,.76,(i-2.5)*2.97,.02,4.26,.22)
+  }
+  return batch(g)
+}
+
+function daughter(){
+  const g=group()
+  const shape=rectangle(91.6,16.64,1.36)
+  shape.holes.push(circle(1.04,42.4,4))
+  plate(g,M.resin,shape,1.43,0,0,0,.115)
+  box(g,M.gold,7.25,.61,.19,42.3,2.28,.73)
+  for(let i=0;i<82;i++){
+    const x=i+(i>=11?1.53:0)-42.45,h=i===12||i===80?6.9:8.14
+    for(const d of [-1,1]) {
+      box(g,M.gold,.689,h,.084,x,-3.12,d*.748,.036)
+      box(g,M.bronze,.23,4.15,.082,x,2.91,d*.738,.026)
+    }
+  }
+  box(g,M.black,1.48,11,1.74,-31.16,-2.88,0,.17)
+  box(g,M.graphite,52.15,4.15,1.81,0,5.73,.97,.18)
+  for(let i=0;i<85;i++)box(g,M.nickel,.22,3.21,.23,(i-42)*.583,5.92,1.93,.052)
+  return batch(g)
+}
+export function bareBoard(){
+  const node=study('laminate','印刷电路板')
+  const layers:T.Group[]=[]
+  for(let i=0;i<5;i++){
+    const layer=group(node.body)
+    const s=boardPath()
+    s.holes=mounts.map(([x,y])=>circle(1.85,x,y))
+    const m=i===0?laminateSurface(0):i===2||i===4?laminateSurface(i,true):finish(0x302827,.53,.18)
+    const piece=plate(layer,m,s,i%2?.47:.237,0,0,0,.05,10,1)
+    laminateUV(piece.geometry)
+    if(i===1||i===3){
+      for(const [x,y] of mounts)lathe(layer,M.copper,[[2.27,-.27],[2.27,.27],[1.84,.27],[1.84,-.27],[2.27,-.27]],x,y,0,22)
+      for(let j=0;j<127;j++){
+        const x=-104+(j%24)*4.59,y=-34+Math.floor(j/24)*12.54
+        if(x<4)disc(layer,M.copper,.31,.625,x,y,0,8)
+      }
+    }
+    layers.push(batch(layer))
+    node.bounds.push(envelope(layer,[154,89,.52],[-40,0,0]))
+  }
+  node.frame=(t,portrait)=>{
+    const a=smooth(0,.9,t)
+    for(let i=0;i<5;i++){
+      layers[i].position.z=.707-i*.355+(2-i)*(34+18*portrait)*smooth(.037*i,.8+.05*i,t)
+    }
+    return {az:-29-14*a+34*a*portrait,el:17+45*a,bank:-2-19*a+portrait*(43-29*a),fill:.804+.06*portrait,exposure:1.02,tint:[.31,.05,0]}
+  }
+  return node
+}
+function memory(){
+  const bank=group()
+  for(const [x,y] of memorySites){
+    const g=group(bank,x,y,0)
+    if(x<chipX-17)g.rotation.z=tau/4
+    if(x>chipX+17)g.rotation.z=-tau/4
+    box(g,M.resin,14,12.13,.35,0,0,1.32,.124)
+    box(g,graphite,13.83,11.96,.98,0,0,1.96,.185)
+    disc(g,M.steel,.39,.065,-5.92,4.93,2.46,14)
+    mark(g,'SAMSUNG',7.5,1.51,0,1.74,2.47,'#888682',600)
+    mark(g,'K4VAF325ZC',8.2,1.21,0,-.39,2.47,'#8b8b85',500,true)
+    mark(g,'GDDR7',5.5,1.15,0,-2.42,2.47,'#888986',500,true)
+    for(const side of [-1,1])for(let i=0;i<10;i++){
+      disc(g,M.nickel,.24,.34,(i-4.5)*1.27,side*5.09,1.03,8)
+    }
+  }
+  return batch(bank)
+}
+export function board(){
+  const node=study('board','图形电路板')
+  const laminate=attach(node,bareBoard()),pack=attach(node,gpu(),chipX)
+  const pop=population(),vram=memory(),link=daughter(),bolts=group()
+  node.body.add(pop,vram,link,bolts)
+  for(const [x,y] of mounts)screw(bolts,x,y,1.68,.88,3.7)
+  batch(bolts)
+  node.bounds=[envelope(laminate,[154,89,1.7],[-40,0,0]),envelope(pop,[154,89,11],[-40,.5,5]),
+    envelope(pack,[39,39,4],[0,0,2]),envelope(vram,[68,49,2],[chipX,9,1.7]),
+    envelope(link,[93,17,3]),envelope(bolts,[133,82,4],[-45,0,0])]
+  node.frame=(t,portrait)=>{
+    const a=smooth(0,.95,t),b=smooth(.15,1,t)
+    pack.position.z=b*(77+53*portrait)+10*a
+    pack.rotation.x=-.41*b
+    vram.position.z=a*29+(5+19*portrait)*b
+    link.position.set(-37,-51-21*a,-.59-18*b)
+    bolts.position.z=19*smooth(0,.63,t)
+    laminate.position.z=-18*b
+    pop.position.z=laminate.position.z
+    return {az:-14-24*a+30*portrait*a,el:17+27*b+9*portrait*a,bank:9-16*b+portrait*(32-33*a),fill:.82+.058*portrait,tint:[.1,.085,.012],exposure:1.09}
+  }
+  node.frame(0,0)
+  return node
+}

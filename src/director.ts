@@ -6,10 +6,11 @@ import {Studio} from './studio'
 
 type View=ReturnType<typeof compose>
 function interpolate(a:View,b:View,t:number):View {
-  const span=Math.exp(lerp(Math.log(a.span),Math.log(b.span),t))
+  const push=t+.41*t*(1.-t)
+  const span=Math.exp(lerp(Math.log(a.span),Math.log(b.span),push))
   // Pull the part into the centre at a constant *screen* speed, including
   // journeys between two very different orders of magnitude.
-  const travel=1-(1-t)*span/a.span
+  const travel=1-(1-push)*span/a.span
   return {
     span, focus:a.focus.clone().lerp(b.focus,travel),rotation:a.rotation.clone().slerp(b.rotation,t),
     tint:a.tint.clone().lerp(b.tint,t),exposure:lerp(a.exposure,b.exposure,t),
@@ -83,7 +84,7 @@ export class Director {
     const a=compose(parent,1,this.aspect)
     const b=compose(branch,0,this.aspect)
     const v=interpolate(a,b,t)
-    const delta=smooth(.015,.965,t)
+    const delta=smooth(.03,1,t)**1.52
     const undo=new Map<T.Object3D,T.Vector3>()
     for(const o of parent.body.children){
       if(o===branch.body)continue
@@ -95,7 +96,7 @@ export class Director {
       axis.z=0
       if(axis.lengthSq()<.000001)axis.y=1
       axis.normalize()
-      const reach=1.8*a.span/Math.max(Math.abs(axis.x)/this.aspect,Math.abs(axis.y))
+      const reach=1.24*a.span/Math.max(Math.abs(axis.x)/this.aspect,Math.abs(axis.y))
       axis.multiplyScalar(delta*reach).applyQuaternion(v.rotation)
       const local=parent.body.worldToLocal(parent.body.getWorldPosition(new T.Vector3()).add(axis))
       undo.set(o,o.position.clone())

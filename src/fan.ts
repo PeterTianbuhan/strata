@@ -139,15 +139,15 @@ export function fan(id:string){
     envelope(base,[39,39,5],[0,0,-8],true),envelope(stat,[27,27,8],[0,0,0],true)]
   node.frame=(t,portrait)=>{
     const a=smooth(0,.84,t),b=smooth(.16,1,t)
-    cap.position.z=6.03+a*51+b*21
-    rotor.position.z=a*43
+    cap.position.z=6.03+a*66+b*41
+    rotor.position.z=a*66
     rotor.rotation.z=(id==='fan-l'?.31:.17)+a*tau*.66
-    pin.position.z=36*a-3*b
-    ball.position.z=3.72+16*a+2*b
-    stat.position.z=-6*b
-    base.position.z=-26*b
-    return {az:-27-34*a+24*portrait*a,el:20+12*a+25*portrait*a,
-      bank:0-19*a+22*portrait*a,fill:.782+.04*a, tint:[.21,.06,.01]}
+    pin.position.z=44*a-4*b
+    ball.position.z=3.72+19*a+2*b
+    stat.position.z=-7*b
+    base.position.z=-33*b
+    return {az:-27-40*a+59*portrait*a,el:20+10*a+36*portrait*a,
+      bank:0-13*a+6*portrait*a,fill:.782+.032*a,exposure:1.16, tint:[.21,.06,.01]}
   }
   node.frame(0,0)
   return node

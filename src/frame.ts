@@ -140,7 +140,7 @@ export function shroud() {
   const frame=group(node.body)
   rim(frame,33.39)
   sides(frame)
-  const bridge=group(node.body)
+  const bridge=group(frame)
   insert(bridge,32.56)
   const carrier=group(node.body)
   for(const d of [-1,1]){
@@ -160,21 +160,21 @@ export function shroud() {
       box(g2,M.graphite,4,4,3,45.9,0,21.79,.46)
     }
   }
-  batch(frame);batch(bridge);batch(carrier)
+  batch(frame);batch(carrier)
   const left=attach(node,fan('fan-l'),-fanX,0,28.31)
   const right=attach(node,fan('fan-r'),fanX,0,28.31)
   node.bounds=[envelope(frame,[242,100,38],[0,0,16]),envelope(left,[92,92,13],[0,0,0],true),
-    envelope(right,[92,92,13],[0,0,0],true),envelope(bridge,[91,93,2],[0,0,33]),envelope(carrier,[235,93,13],[0,0,27])]
+    envelope(right,[92,92,13],[0,0,0],true),envelope(carrier,[235,93,13],[0,0,27])]
   node.frame=(t,portrait)=>{
     const a=smooth(.02,.74,t),b=smooth(.16,1,t)
-    left.position.z=28.31+83*a+18*b
-    right.position.z=28.31+72*b+29*a
+    left.position.z=28.31+83*a+(18+68*portrait)*b
+    right.position.z=28.31+(72+68*portrait)*b+29*a
     left.rotation.z=a*1.52
     right.rotation.z=b*1.52
-    carrier.position.z=47*b
-    bridge.position.z=-18*b
-    frame.position.z=-45*b
-    return {az:-30-5*a,el:22+34*b,bank:-5-18*b+portrait*(48-31*b),fill:.83}
+    carrier.position.z=(47+34*portrait)*b
+    
+    frame.position.z=(-45-30*portrait)*b
+    return {az:-30-5*a+portrait*a*27,el:22+34*b,bank:-5-18*b+portrait*(48-31*b),fill:.83+.042*portrait}
   }
   return node
 }

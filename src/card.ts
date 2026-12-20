@@ -3,6 +3,8 @@ import {attach,envelope,study} from './model'
 import {shroud,backplate} from './frame'
 import {metal as M} from './surfaces'
 import {batch,box,group,plate,rectangle,smooth,tau} from './parts'
+import {cooler} from './thermal'
+import {board} from './board'
 import {screw} from './fasteners'
 
 function io(){
@@ -40,25 +42,17 @@ export function card() {
   const shell=attach(node,shroud())
   const back=backplate(),bracket=io()
   node.body.add(back,bracket)
-  const cooler=group(node.body),board=group(node.body)
-  for(let i=0;i<74;i++){
-    box(cooler,M.graphite,115,.39,12,-58,1.227*(i-36.5),13.22,.12)
-    box(cooler,M.smoke,.34,91,21.94,2+1.53*i,0,8.31,.11)
-  }
-  box(board,M.resin,153,92,1.7,-40,0,0)
-  box(board,M.resin,83,13,1.64,-37,-52.5,0)
-  for(let i=0;i<82;i++)box(board,M.gold,.72,8.9,.16,-77.4+i,-53.4,.83)
-  batch(cooler);batch(board)
+  const sink=attach(node,cooler()),pcb=attach(node,board())
   node.bounds=[envelope(shell,[242,100,37],[0,0,16.7]),envelope(back,[242,100,3],[0,0,-3]),
-    envelope(cooler,[232,93,22],[0,0,9]),envelope(board,[154,108,8],[-40,-6,2]),
+    envelope(sink,[232,93,22],[0,0,9]),envelope(pcb,[154,108,8],[-40,-6,2]),
     envelope(bracket,[37,105,2],[15,-2,0]),envelope(bracket,[30,16,1],[16,-62,0])]
   node.frame=(t,portrait)=>{
     const a=smooth(.06,.95,t),b=smooth(.17,1,t),c=smooth(.01,.48,t)
-    shell.position.set(0,0,a*126+c*8)
-    back.position.z=-b*57
-    cooler.position.z=57*b
-    bracket.position.x=-122.46-26*c
-    return {az:-34-3*a,el:22+35*a,bank:4-23*a+portrait*(48-36*a),fill:.802+.047*a,exposure:.74+.18*a}
+    shell.position.set(0,0,a*(126+65*portrait)+c*8)
+    back.position.z=-b*(57+32*portrait)
+    sink.position.z=(57+33*portrait)*b
+    bracket.position.x=-122.46-(26-10*portrait)*c
+    return {az:-34-3*a+portrait*a*28,el:22+35*a+portrait*a*2,bank:4-23*a+portrait*(48-37*a),fill:.802+.047*a+portrait*.037,exposure:.74+.18*a}
   }
   node.frame(0,0)
   return node
