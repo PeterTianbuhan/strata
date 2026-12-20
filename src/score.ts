@@ -98,6 +98,23 @@ function returnShot(node:Study,start:number[],end:number[],i:number){
     normalize([.387,-4,-6,1]),normalize([.249,8,3,-1,1.049]),normalize([.079,1,8,-3,1.045]))
   return {duration:node.id==='computer'?7.64:node.id==='card'?5.5:3.86,at:0,node,keys:path,back:true}
 }
+// Slow the high-contrast run across the die. The last part of the
+// logarithmic zoom already decelerates sharply, so spend its extra
+// time on the approach. Keep the actual scroll gesture linear.
+function throughDie(branch:Study){return branch.id==='metal'||branch.id==='fin'}
+function passageTime(branch:Study,t:number){
+  return throughDie(branch) ? .75*t+.25*t**8 : t
+}
+function passageClock(branch:Study,step:number){
+  if(step===0||step===1||!throughDie(branch))return step
+  let lo=0,hi=1
+  for(let i=0;i<24;i++){
+    const mid=(lo+hi)*.5
+    if(passageTime(branch,mid)<step)lo=mid
+    else hi=mid
+  }
+  return (lo+hi)*.5
+}
 export class Score {
   clips:Clip[]=[]
   length=0
@@ -131,13 +148,16 @@ export class Score {
       return {node:clip.node,progress:clamp(pose[0]),orbit:orbitOf(pose)}
     }
     return {node:clip.node,progress:1,orbit:new Orbit(),passage:{branch:clip.branch,
-      from:clip.from,to:clip.to,step:clip.back?1-t:t,sign:clip.back?-1:1}}
+      from:clip.from,to:clip.to,step:passageTime(clip.branch,clip.back?1-t:t),sign:clip.back?-1:1}}
   }
   locate(node:Study,p:number,passage?:{branch:Study,step:number,sign:number}|null){
     if(passage){
       const back=passage.sign<0
       const clip=this.clips.find(c=>'branch' in c&&c.branch===passage.branch&&c.back===back)
-      if(clip)return clip.at+(back?1-passage.step:passage.step)*clip.duration
+      if(clip){
+        const elapsed=passageClock(passage.branch,passage.step)
+        return clip.at+(back?1-elapsed:elapsed)*clip.duration
+      }
     }
     const clip=this.clips.find(c=>c.node===node&&'keys' in c&&!c.back)
     if(!clip||!('keys' in clip))return 0

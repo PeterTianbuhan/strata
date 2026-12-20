@@ -62,6 +62,16 @@ try{
    for(const c of reel.clips){
      const name=c.node.id+(c.branch?'~'+c.branch.id:'')+(c.back?'-':'+')
      clips.push({name,start:+c.at.toFixed(4),length:c.duration})
+     if(c.branch){
+       // Pressing A from a manually interrupted zoom should find the very
+       // same frame, even when the lens follows a non-uniform time curve.
+       for(let j=0;j<41;j++){
+         const t=c.at+c.duration*(j+.5)/41
+         const state=reel.sample(t)
+         if(Math.abs(reel.locate(state.node,state.progress,state.passage)-t)>.00001)
+           throw Error('Cannot resume '+name+' at '+t)
+       }
+     }
      drawTime(c.at-.0000001,full)
      const before=pixels()
      drawTime(c.at+.0000001,full)

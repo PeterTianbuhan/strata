@@ -49,6 +49,8 @@
 
 ## 壁纸
 
+[GPU 背面](Wallpapers/Reverse.png)是用 P 键从网页里直接保存的横屏壁纸，可以把原图拖回去，或者直接打开[这个机位](Strata.html#package/0.847/0.68103,-0.73121,-0.03655,0.01362,1.179,0.093,0.042)。
+
 打开[十六个机位](Wallpapers/Index.html)可从任意一张图进入三维场景。点进去后可以转到背面、拆开或装回。图集会根据窗口方向切换横竖版，浏览器的后退键会回到图集。
 
 [桌面预览](Wallpapers/Desktop.jpg)对应 Wallpapers/Desktop 下的 3840 × 2160 原图。[手机预览](Wallpapers/Portrait.jpg)对应 Wallpapers/Portrait 下的 2160 × 3840 原图。每张原图都是 32 次采样的 PNG。竖版重新安排了角度与留白，部分零件的拆开方向也有变化。PNG 与图集可以分开用，图集的互动链接使用上一级目录中的 Strata.html。
@@ -119,13 +121,15 @@ REEL=orbit STEP=.05 node tools/proof.mjs
 node tools/loop.mjs
 LIGHT=1 STEP=12 SIZE=240x135,120x220 node tools/orbits.mjs
 PASSAGES=1 STEP=15 POSES=.308,.51,.719 SIZE=228x132,126x249 node tools/orbits.mjs
-SAMPLES=10 MBIT=56 node tools/film.mjs
+SAMPLES=16 MBIT=56 node tools/film.mjs
 FRAMES=8077 LOOP=1 node tools/film-check.mjs
 REEL=orbit SAMPLES=16 MBIT=54 SHUTTER=.39 node tools/film.mjs
 FRAMES=1800 LOOP=1 node tools/film-check.mjs Film/Strata-Orbit-4K60.mp4
 ```
 
 `npm run portable` 把构建好的单文件、图集和按键说明装进随身离线包，并解压核对内容。print-check 用图集和现场保存的 PNG 还原机位。handoff 在跨层移动中选中表面，旋转后核对该点的位置。sites 测试重复零件的定位和恢复。reveal 对比仅渲染目标与渲染全部模型的两组深度测试结果，检查镜头转过侧面时的遮挡。
+
+visibility 从模型里找出遮挡部件的显示时刻，在各个方向比较切换前后的像素，检查背面是否会突然多出零件。proof 检查放映中途接管、继续前后的镜头位置。
 
 静帧机位存放在 tools/stills.mjs。放映路径在 src/score.ts 中。loop 逐帧计算显卡轮廓上各个点在屏幕上的运动，检查转弯和首尾衔接。
 
