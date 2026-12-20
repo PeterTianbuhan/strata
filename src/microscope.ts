@@ -3,6 +3,7 @@ import {study,envelope,attach} from './model'
 import {metal as M,finish} from './surfaces'
 import {transistor} from './transistor'
 import {deposited} from './crystal'
+import {backlight} from './backlight'
 
 const silicon=deposited(0x344155,.229,.76,.31,.84,.54,.89)
 const nitride=deposited(0x193643,.325,.49,.37,.32,.88,.03)
@@ -17,7 +18,7 @@ const lowK=deposited(0x35576b,.188,.728,.47,.83,.64,.21)
 // specified in local illustrative units; spacing is expanded for the section.
 function field() {
   const slab=group()
-  box(slab,silicon,42,30,1.62,0,0,-1.03,.23,2)
+  const substrate=box(slab,silicon,42,30,1.62,0,0,-1.03,.23,2)
   box(slab,bare,41.83,29.83,.229,0,0,-.207,.07)
   box(slab,nitride,41.79,29.79,.18,0,0,-.065,.054)
   const rnd=random(124)
@@ -34,6 +35,7 @@ function field() {
       for(const a of [-.92,.92])box(slab,tungsten,.282,2.22,.148,x+a,y,.494,.029)
     }
   }
+  backlight(slab,substrate,.299,.37)
   return batch(slab)
 }
 const gauges=[.119,.164,.232,.317,.426,.676]

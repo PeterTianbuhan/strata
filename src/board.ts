@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {batch,box,circle,disc,group,lathe,plate,random,smooth,tau, type Parent} from './parts'
 import {metal as M,finish,mark} from './surfaces'
-import {chipX,mounts,boardPath,laminateSurface,laminateUV,memorySites,reverseMask} from './boardPaint'
+import {chipX,mounts,boardPath,laminateSurface,laminateUV,memorySites,reverseMask,rearParts,rearControllers,smdSize} from './boardPaint'
 import {attach,study,envelope,bindSites} from './model'
 import {memory,replica} from './gddr'
 import {via} from './via'
@@ -32,7 +32,7 @@ function inductor(p:Parent,x:number,y:number,side:number){
   box(p,M.cream,3.7,.46,.09,v,y+1.95,3.31)
 }
 function smd(p:Parent,x:number,y:number,orient:boolean,type:number){
-  const long=type===0?2.05:1.29,w=long*.54,h=w*.68
+  const {length:long,width:w}=smdSize(orient,type),h=w*.68
   box(p,type===0?M.solder:terminal,orient?w:long,orient?long:w,h,x,y,.87+h*.5,.063)
   box(p,type===0?mlcc:M.carbon,orient?w:long*.63,orient?long*.63:w,h+.06,x,y,.92+h*.5,.067)
 }
@@ -49,28 +49,8 @@ function solderSide(g:Parent){
   p.rotation.y=Math.PI
   // The decoupling array sits directly under the package. Leave an annulus
   // of vias free and populate larger passives near the VRM banks.
-  const rnd=random(394)
-  for(let j=0;j<8;j++)for(let i=0;i<13;i++){
-    if((i===6&&j>1&&j<6)||rnd()<.063)continue
-    smd(p,-chipX+(i-6)*1.654,(j-3.5)*2.64,true,0)
-  }
-  for(let i=0;i<9;i++){
-    const y=(i-4)*7.92
-    for(let j=0;j<8;j++)for(const v of [-1,1]){
-      if(rnd()<.22)continue
-      smd(p,80.96+j*2.23,y+v*1.13,false,j%2)
-    }
-    for(let j=0;j<5;j++)smd(p,73.29+(j%2)*1.34,y+(j-2)*1.295,true,1)
-  }
-  for(const [x,y] of memorySites){
-    const top=y>20
-    for(let j=0;j<8;j++)for(const v of [-1,1]){
-      const a=(j-3.5)*1.63
-      smd(p,-x+(top?a:v*3.72),y+(top?v*3.72:a),top,1)
-      if(j%2===0)smd(p,-x+(top?a:v*1.9),y+(top?v*1.9:a),top,1)
-    }
-  }
-  for(const [x,y] of [[82,38],[4,15],[39,-32],[22,33]])controller(p,x,y)
+  for(const {x,y,turned,type} of rearParts)smd(p,x,y,turned,type)
+  for(const [x,y] of rearControllers)controller(p,x,y)
   for(const [x,y] of mounts){
     lathe(p,M.steel,[[1.54,.83],[2.68,.83],[2.68,1.154],[1.56,1.154],[1.54,.83]],-x,y,0,32)
   }

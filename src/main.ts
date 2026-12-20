@@ -2,6 +2,7 @@ import {Euler,Quaternion,Vector3} from 'three'
 import {Orbit} from './camera'
 import {Score,project,type State} from './score'
 import {gestures} from './gestures'
+import {printView,printWithView} from './print'
 import {Director} from './director'
 import {card} from './card'
 import {terra} from './terra'
@@ -16,7 +17,7 @@ const orbit=new Orbit(),aim=new Orbit()
 const viewpoints=new Map<Study,Orbit>()
 let p=0,target=0,hover=0,lastHover=0
 let raf=0,last=0,turning=false
-type Move=NonNullable<State['passage']>&{held:boolean}
+type Move=NonNullable<State['passage']>&{held:boolean,edit?:{from:Orbit,to:Orbit}}
 let cross:Move|null=null
 const score=new Score(director.root,true)
 const feature=new Score(director.root)
@@ -53,6 +54,7 @@ function turntable(){
 function takeOver(catchMove=false){
   const caught=catchMove&&!!cross&&!cross.held
   if(caught)cross!.held=true
+  if(cross)cross.edit=undefined
   if(!spin&&!screening&&!caught)return false
   spin=screening=null
   revealPointer()
@@ -72,6 +74,23 @@ function offset(base:Orbit){
   result.zoom=Math.min(4,Math.max(.65,result.zoom*orbit.zoom))
   result.pan.multiplyScalar(orbit.zoom).add(orbit.pan).clampScalar(-.83,.83)
   return result
+}
+// Bake the live drag into both endpoints before refocusing, so interruption,
+// reversing the move and restoring a bookmark all use the same two poses.
+function editPassage(x?:number,y?:number){
+  if(!cross)return
+  cross.from=offset(cross.from).clone()
+  cross.to=offset(cross.to).clone()
+  orbit.copy(new Orbit());aim.copy(orbit)
+  if(x==null||y==null)cross.edit={from:new Orbit(),to:new Orbit()}
+  else {
+    const {branch,step}=cross
+    const point=director.passageAnchor(x,y,branch,smooth(0,1,step))
+    const from=cross.from.clone(),to=cross.to.clone()
+    from.follow(point?.from);to.follow(point?.to)
+    cross.edit={from,to}
+  }
+  darken();wake()
 }
 function currentShot():State {
   return cross?{node:director.current,progress:1,orbit:new Orbit(),passage:{
@@ -136,9 +155,11 @@ function advance(dt:number){
 function finishMove(){
   if(!cross)return
   const entry=cross.step===1
-  const final=offset(entry?cross.to:cross.from)
+  const parent=offset(cross.from).clone()
+  for(const point of parent.anchors.keys())delete point.release
+  const final=entry?offset(cross.to):parent
   if(entry){
-    viewpoints.set(director.current,offset(cross.from).clone())
+    viewpoints.set(director.current,parent)
     director.select(cross.branch)
   }
   p=target=entry?0:1
@@ -162,13 +183,17 @@ function refine(){
   settle=window.setTimeout(add,98)
 }
 
-function syncURL(){
+function viewRoute(){
   const id=director.current.id
-  if(input.pressed()){canvas.dataset.ready='moving';return}
   const number=(v:number)=>Math.round(v*10000)/10000
   const suffix=cross?[id+'~'+cross.branch.id,number(cross.step),offset(cross.from).url().slice(1),
       offset(cross.to).url().slice(1),cross.sign].join('/'):[id,number(p)].join('/')+orbit.url()
-  const address='#'+suffix+director.sitesURL()
+  return suffix+director.sitesURL()
+}
+function syncURL(){
+  const id=director.current.id
+  if(input.pressed()){canvas.dataset.ready='moving';return}
+  const address='#'+viewRoute()
   if(location.hash!==address) history.replaceState(null,'',address)
   document.title=director.current.title+' · Strata'
   canvas.dataset.node=cross?id+'~'+cross.branch.id:id
@@ -250,7 +275,14 @@ function tick(time:number) {
       p=lerp(glide.from,glide.to,smooth(0,1,glide.step))
       if(glide.step===1)glide=null
     }else p=lerp(p,target,input.pressed()?.72:blend)
-    turning=orbit.blendTo(aim,input.pressed()||reduced.matches?1:1-Math.exp(-dt*17))
+    const fade=input.pressed()||reduced.matches?1:1-Math.exp(-dt*17)
+    turning=orbit.blendTo(aim,fade)
+    if(cross?.edit){
+      const leaving=cross.from.blendTo(cross.edit.from,fade)
+      const arriving=cross.to.blendTo(cross.edit.to,fade)
+      if(leaving||arriving)turning=true
+      else cross.edit=undefined
+    }
     if(Math.abs(p-target)<.00035&&!glide) p=target
     stillFrame()
   }
@@ -312,8 +344,12 @@ const input=gestures(canvas,{
   wake,darken,ascend,activate,takeOver,turntable,
   hasParent:()=>director.current!==director.root,
   pause(){glide=null;target=p},
+  reset(){
+    if(cross){editPassage();return}
+    aim.copy(new Orbit());darken();wake()
+  },
   focus(x,y){
-    if(cross)return
+    if(cross){editPassage(x,y);return}
     glide=null;target=p
     aim.copy(orbit).follow(director.anchor(x,y))
     darken()
@@ -329,6 +365,23 @@ const input=gestures(canvas,{
     }else darken()
   }
 })
+canvas.addEventListener('dragover',e=>{
+  if(!e.dataTransfer?.types.includes('Files'))return
+  e.preventDefault()
+  e.dataTransfer.dropEffect='copy'
+})
+canvas.addEventListener('drop',async e=>{
+  e.preventDefault()
+  const file=e.dataTransfer?.files[0]
+  if(!file||exporting||input.pressed())return
+  const route=await printView(file).catch(()=>undefined)
+  if(!route)return
+  const [root,child]=route.split('/')[0].split('~')
+  const part=director.catalog.get(root)
+  if(!part||child&&!part.branches.some(b=>b.id===child))return
+  if(location.hash!=='#'+route)history.pushState(null,'','#'+route)
+  fromURL()
+})
 async function save(){
   if(exporting)return
   cancelPolish()
@@ -337,6 +390,7 @@ async function save(){
   const scale=3840/long
   const piece=director.current.id+(cross?'-'+cross.branch.id:'')
   const name='Strata-'+piece+'-'+Math.round((cross?.step??p)*10000)+'.png'
+  const pose=viewRoute()
   const gain=director.spotGain
   try {
     director.spotGain=0
@@ -346,7 +400,7 @@ async function save(){
       if(!file)return
       const a=document.createElement('a')
       a.download=name
-      a.href=URL.createObjectURL(file)
+      a.href=URL.createObjectURL(printWithView(file,pose))
       a.click()
       setTimeout(()=>URL.revokeObjectURL(a.href),5000)
     })
@@ -410,7 +464,7 @@ fromURL()
 
 // Deterministic access for contact sheets in the local development build only.
 let inspection=stillFrame
-if(import.meta.env.DEV||import.meta.env.MODE==='capture')Object.assign(window,{studio,director,feature,score,
+if(import.meta.env.DEV||import.meta.env.MODE==='capture')Object.assign(window,{studio,director,feature,score,printWithView,
   frameAt:(time:number,n:number,shutter:number,long=false)=>{
     const reel=long?score:feature
     for(let i=0;i<n;i++){

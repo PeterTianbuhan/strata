@@ -11,7 +11,9 @@ const n=Number(process.env.COLS||4)
 const browser=await launch()
 try{
   const page=await browser.newPage({viewport:{width,height}})
-  page.on('pageerror',err=>console.log(err.stack))
+  const errors=[]
+  page.on('pageerror',err=>errors.push(err.stack))
+  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,960))})
   await page.goto('http://127.0.0.1:5070/')
   await page.waitForSelector('canvas[data-ready=yes]')
   const pixels=await page.evaluate(({poses,n,width,height,count})=>{
@@ -46,6 +48,7 @@ try{
     }
     return grid.toDataURL('image/jpeg',.96).split(',')[1]
   },{poses,n,width,height,count})
+  if(errors.length)throw Error(errors.slice(0,3).join('\n'))
   const dest=dir+'/'+(process.env.PREFIX||'grid')+'.jpg'
   await writeFile(dest,Buffer.from(pixels,'base64'))
 }finally{await browser.close()}

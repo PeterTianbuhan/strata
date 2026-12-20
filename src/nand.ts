@@ -3,6 +3,7 @@ import {attach,envelope,study} from './model'
 import {batch,box,disc,group,orb,pipe,plate,rectangle,random,sheet,smooth} from './parts'
 import {metal as M,finish,etching,mark} from './surfaces'
 import {flashStack} from './flash'
+import {throughSilicon} from './backlight'
 
 const seal=finish(0x232224,.491,.292,1.272)
 const resin=finish(0x162522,.414,.439,.728)
@@ -72,20 +73,33 @@ function mask(){
 // Hold arc length fixed as the flexible die-attach film leaves the back.
 // The wafer stays flat. The moving bend and release are staged to expose
 // a layer that would normally be bonded into the finished package.
-function adhesive(parent:T.Group){
+function adhesive(parent:T.Group,silicon:T.Texture){
   const w=10.612,h=13.113,segments=128
   const geometry=new T.BoxGeometry(w,h,.0098,1,segments,1)
-  const film=finish(0x693119,.239,.625,.923)
+  const film=finish(0x693119,.226,.487,.626)
+  const seated={value:1}
   const decorate=film.onBeforeCompile
   film.customProgramCacheKey=()=>'attach-film'
   film.onBeforeCompile=function(s,renderer){
     decorate.call(this,s,renderer)
-    s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
+    s.uniforms.arrayMask={value:silicon}
+    s.uniforms.seated=seated
+    s.fragmentShader='uniform sampler2D arrayMask; uniform float seated;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
       float skim=1.-abs(dot(normal,normalize(vViewPosition)));
       vec3 edge=vec3(1.,.518,.157)*pow(skim,2.);
       float band=.5+.5*cos(dot(normal,vec3(1.7,1.26,-1.91))*3.41);
       outgoingLight+=edge*(.233+.218*band)+vec3(.031,.014,.004);
       outgoingLight+=vec3(.014,.021,.032)*band;
+      // Only the footprint still bonded to the die can transmit its image.
+      vec2 dieUV=.5+partPos.xy/vec2(10.593,13.078);
+      float contact=seated*(1.-smoothstep(.029,.233,abs(partPos.z)));
+      vec3 imprint=texture2D(arrayMask,dieUV,.693).rgb;
+      float stripe=partPos.y*.16+partPos.x*.112+dot(normalize(vViewPosition),vec3(.94,.36,.11));
+      float soft=.5+.5*cos(4.13*stripe-.73);
+      vec3 transmitted=vec3(1.,.45,.116)*dot(imprint,vec3(.32,.67,.24));
+      outgoingLight*=.82+.141*soft;
+      outgoingLight+=contact*(.11+.435*soft)*transmitted;
+      outgoingLight+=vec3(.17,.076,.026)*exp(-17.*stripe*stripe);
       #include <opaque_fragment>
     `)
   }
@@ -105,6 +119,7 @@ function adhesive(parent:T.Group){
   function bend(progress:number){
     if(progress===previous)return
     previous=progress
+    seated.value=1-smooth(.693,.761,progress)
     const peel=smooth(.23,.966,progress)
     const loose=smooth(.703,1,progress)
     const front=1-peel
@@ -142,9 +157,11 @@ function adhesive(parent:T.Group){
 function chip(){
   const node=study('flash','闪存裸片')
   const layer=group(node.body)
-  box(layer,wafer,10.687,13.185,.039,0,0,0,.012)
-  const tape=adhesive(node.body)
-  sheet(layer,mask(),10.593,13.078,0,0,.021)
+  const slab=box(layer,wafer,10.687,13.185,.039,0,0,0,.012)
+  const face=mask()
+  throughSilicon(slab,face.map!,10.593,13.078,.039,.003)
+  const tape=adhesive(node.body,face.map!)
+  sheet(layer,face,10.593,13.078,0,0,.021)
   for(const y of fingers)box(layer,M.gold,.128,.127,.012,5.234,y,.021,.004)
   batch(layer)
   const spot=attach(node,flashStack(),.278,.831,-.384)
@@ -155,7 +172,7 @@ function chip(){
     const pulse=smooth(.027,.51,t)*(1-smooth(.518,.834,t))
     spot.position.z=-.416+.069*a
     return {az:-27+58*a,el:29+19*pulse-4*b,bank:65+2*b-portrait*(59-7*b),
-      fill:.829+.106*b+.77*pulse,exposure:1.021+.11*a,tint:[.18,.037,.23]}
+      fill:.829+.106*b+.77*pulse,rearFill:.984,exposure:1.021+.11*a,tint:[.18,.037,.23]}
   }
   return node
 }

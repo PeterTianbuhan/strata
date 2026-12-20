@@ -8,6 +8,7 @@ export interface Anchor {
   path:number[]
   local:T.Vector3
   face?:number
+  release?:number
 }
 export class Orbit {
   q=new T.Quaternion()
@@ -61,7 +62,8 @@ export class Orbit {
     let str='/'+vals.map(rounded).join(',')
     for(const [a,f] of this.anchors){
       const coords=a.local.toArray().map(n=>Math.round(n*1e7)/1e7)
-      str+='!'+[a.path.join('.'),...coords,rounded(f),...(a.face==null?[]:[a.face])].join(',')
+      const path=a.path.join('.')+(a.release==null?'':'~'+rounded(a.release))
+      str+='!'+[path,...coords,rounded(f),...(a.face==null?[]:[a.face])].join(',')
     }
     return str
   }
@@ -77,18 +79,43 @@ export class Orbit {
       let available=1
       for(const encoded of anchors.slice(0,8)){
         const [route,...parts]=encoded.split(',')
-        const path=route.split('.').map(Number),v=parts.map(Number)
+        const [indices,when]=route.split('~')
+        const release=when==null?undefined:Number(when)
+        if(release!=null&&!(release>=0&&release<=1))continue
+        const path=indices.split('.').map(Number),v=parts.map(Number)
         const face=v.length===5?v.pop():undefined
         if((face!=null&&(!Number.isSafeInteger(face)||face<0))||v.length!==4||!v.every(n=>Number.isFinite(n)&&Math.abs(n)<1e5)||
           path.length>48||!path.every(k=>Number.isInteger(k)&&k>=0&&k<1e5))continue
         const weight=Math.min(available,v[3])
         if(weight<=0)continue
-        o.anchors.set({path,local:new T.Vector3(v[0],v[1],v[2]),face},weight)
+        o.anchors.set({path,local:new T.Vector3(v[0],v[1],v[2]),face,release},weight)
         available-=weight
       }
     }
     return o
   }
+}
+export function anchorPoint(node:Study,{path,local,face}:Anchor){
+  let mesh:T.Object3D|undefined=node.body
+  for(const index of path)mesh=mesh?.children[index]
+  if(!mesh)return
+  if(path.length===1)for(const {site} of node.branches){
+    if(!site?.swap)continue
+    const slot=site.original.indexOf(mesh)
+    if(slot>=0){mesh=site.parts[slot];break}
+  }
+  const point=local.clone()
+  if(face!=null){
+    // Barycentric coordinates stay attached to a record of material as
+    // flexible cables, foils, labels and winding surfaces change shape.
+    if(!(mesh instanceof T.Mesh))return
+    const {index,attributes:{position}}=mesh.geometry as T.BufferGeometry
+    const i=3*face
+    if(i+2>=(index?.count??position.count))return
+    const at=(j:number)=>index?index.getX(j):j
+    T.Triangle.getInterpolatedAttribute(position,at(i),at(i+1),at(i+2),local,point)
+  }
+  return point.applyMatrix4(mesh.matrixWorld)
 }
 // Compute the pivot with the art-directed camera first. Manual rotation
 // always goes around that same point, even with an asymmetric assembly.
@@ -123,42 +150,37 @@ export function compose(node:Study,progress:number,aspect:number,orbit=new Orbit
     center.x+=(x0+x1)*.5
     center.y+=(y0+y1)*.5
   }
+  // From behind, a narrow dark flag can cover nearly the whole polished
+  // face. Open the fill scrim as the viewing axis comes round. A roll or a
+  // 360° return preserves the staged lighting.
+  const reverse=smooth(.134,.901,orbit.q.x**2+orbit.q.y**2)
   if(orbit.custom){
+    const fit=T.MathUtils.lerp(Math.max(shot.fill,.899),shot.rearFill??Math.max(shot.fill,.899),reverse)
     inv.copy(orbit.q).invert()
     for(const q of bounds){
       q.sub(center).applyQuaternion(inv)
       const projected=2*Math.max(Math.abs(q.x)/aspect,Math.abs(q.y))
-      span=Math.max(span,projected/Math.max(shot.fill,.899)+q.z/f)
+      span=Math.max(span,projected/fit+q.z/f)
     }
   }
   const focus=center.applyQuaternion(rotation)
+  rotation.multiply(orbit.q)
+  if(node.clearance){
+    const local=node.body.getWorldQuaternion(new T.Quaternion()).invert().multiply(rotation)
+    node.clearance(new T.Vector3(0,0,1).applyQuaternion(local),span/node.body.getWorldScale(new T.Vector3()).x,progress)
+    if(orbit.anchors.size)node.body.updateWorldMatrix(true,true)
+  }
   if(orbit.anchors.size){
     const origin=focus.clone()
-    for(const [{path,local,face},weight] of orbit.anchors){
-      let mesh:T.Object3D|undefined=node.body
-      for(const index of path)mesh=mesh?.children[index]
-      if(!mesh)continue
-      if(path.length===1)for(const {site} of node.branches){
-        if(!site?.swap)continue
-        const slot=site.original.indexOf(mesh)
-        if(slot>=0){mesh=site.parts[slot];break}
-      }
-      const delta=local.clone()
-      if(face!=null){
-        // Barycentric coordinates stay attached to a record of material as
-        // flexible cables, foils, labels and winding surfaces change shape.
-        if(!(mesh instanceof T.Mesh))continue
-        const {index,attributes:{position}}=mesh.geometry as T.BufferGeometry
-        const i=3*face
-        if(i+2>=(index?.count??position.count))continue
-        const at=(j:number)=>index?index.getX(j):j
-        T.Triangle.getInterpolatedAttribute(position,at(i),at(i+1),at(i+2),local,delta)
-      }
-      delta.applyMatrix4(mesh.matrixWorld).sub(origin)
-      if(delta.length()<span*Math.max(2,aspect*1.25))focus.addScaledVector(delta,weight)
+    for(const [anchor,weight] of orbit.anchors){
+      const delta=anchorPoint(node,anchor)
+      if(!delta)continue
+      delta.sub(origin)
+      // A racked array can extend many macro frame widths past the hero.
+      if(delta.length()<span*Math.max(node.clearance?24:2,aspect*1.25))focus.addScaledVector(delta,weight)
     }
   }
-  rotation.multiply(orbit.q)
   return {focus,rotation,span,zoom:orbit.zoom,pan:orbit.pan.clone(),
-    rack:shot.rack??0,bounce:shot.bounce??0,diffuse:shot.diffuse??0,exposure:shot.exposure??.87,tint:new T.Vector3(...(shot.tint??[0,0,0])),opening:progress}
+    rack:shot.rack??0,bounce:Math.max(shot.bounce??0,reverse*.246),diffuse:Math.max(shot.diffuse??0,reverse*.866),
+    exposure:shot.exposure??.87,tint:new T.Vector3(...(shot.tint??[0,0,0])),opening:progress}
 }

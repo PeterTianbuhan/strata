@@ -3,6 +3,7 @@ import {batch,box,disc,group,lathe,ring,smooth,type Parent} from './parts'
 import {attach,study,envelope} from './model'
 import {metal as M} from './surfaces'
 import {deposited} from './crystal'
+import {backlight} from './backlight'
 
 const nitride=deposited(0x384c55,.231,.881,1.03,.651,.38,.625)
 const glaze=deposited(0x285362,.193,.773,1.37,.67,.94,.11)
@@ -92,7 +93,7 @@ export function cells(){
   node.lens=true
   node.body.scale.setScalar(.008)
   const silicon=group(node.body)
-  box(silicon,buried,31.71,20.86,1.688,0,0,-1.27,.191)
+  const substrate=box(silicon,buried,31.71,20.86,1.688,0,0,-1.27,.191)
   box(silicon,glaze,31.64,20.81,.193,0,0,-.431,.041)
   box(silicon,buried,31.61,20.78,.34,0,0,-.21,.061)
   node.bounds=[envelope(silicon,[31.8,21,3.48],[0,0,-.45])]
@@ -119,6 +120,7 @@ export function cells(){
     }
   }
   for(let i=-17;i<=17;i++)box(silicon,strip,.226,20.55,.213,i*.8815,0,-.366,.05)
+  backlight(silicon,substrate,.093,.48)
   for(const g of [silicon,...columns])batch(g)
   for(const [i,g] of columns.entries())node.bounds.push(envelope(g,[16,20.86,9.41],[i?7.61:-7.61,0,4.71]))
   node.bounds.push(envelope(core,[1.62,1.62,9.5],[0,0,4.67],true))
@@ -129,7 +131,7 @@ export function cells(){
     columns[1].position.x=5.051*b
     core.position.z=4.49*a+8.62*c
     return {az:-34+23*a,el:31+30*a,bank:8-27*a+portrait*(39-3*b),
-      fill:1.73-.72*a-.107*b,exposure:.714,tint:[-.17,.18,.286]}
+      fill:1.73-.72*a-.107*b,rearFill:.966,exposure:.714,tint:[-.17,.18,.286]}
   }
   return node
 }

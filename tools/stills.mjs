@@ -1,3 +1,4 @@
+import {Euler,Quaternion} from 'three'
 // [filename, accessible label, desktop pose, portrait pose].
 // Angles in degrees relative to the art-directed orbit, followed by
 // magnification, normalized screen offsets and the mechanism parameter.
@@ -19,3 +20,27 @@ export const collection=[
   ["15-Prism","三维闪存","channel@21,-3,39,1.012,.091,0:.462","channel@9,11,-26,1.282,0,.083:.549"],
   ["16-Vellum","卷芯","reservoir@-8,-2,6,1.013,.059,0:.924","reservoir@3,-4,-3,.92,0,.058:.91"]
 ].map(([name,label,Desktop,Portrait])=>({name,label,Desktop,Portrait}))
+
+export function printPose(spec){
+ const [route,pos]=spec.split(':')
+ const [id,next]=route.split('~')
+ const [name,params]=id.split('@')
+ const numeric=n=>Math.round(n*1e5)/1e5
+ let angle=''
+ if(params){
+  const [az=0,el=0,bank=0,zoom=1,x=0,y=0]=params.split(',').map(Number)
+  const rad=Math.PI/180
+  const q=new Quaternion().setFromEuler(new Euler(el*rad,az*rad,bank*rad,'YXZ'))
+  angle=[...q.toArray(),zoom,x,y].map(numeric).join(',')
+ }
+ if(!next)return name+'/'+Number(pos)+(angle?'/'+angle:'')
+ // Interactive passages store the clock, while study views specify the
+ // eased position. Invert the cubic ease before making the link.
+ let lo=0,hi=1
+ for(let k=0;k<32;k++){
+   const t=(lo+hi)*.5
+   if(t*t*(3-2*t)<+pos)lo=t
+   else hi=t
+ }
+ return [name+'~'+next,numeric((lo+hi)*.5),angle,'',1].join('/')
+}

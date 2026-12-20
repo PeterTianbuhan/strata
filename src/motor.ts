@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {batch,box,disc,group,lathe,part,pipe,plate,rectangle,ring,smooth,tau} from './parts'
-import {metal as M,finish} from './surfaces'
+import {metal as M,finish,etching} from './surfaces'
 import {study,envelope} from './model'
 
 const wire=finish(0xe47336,.226,.861,.266)
@@ -99,14 +99,107 @@ function driver(){
         box(g1,v>0?M.cream:M.graphite,1.142,.963,.464,10.189,.811*v,-3.84,.092)
       }
     }
-    const p=group(g1,0,0,-4.811)
-    for(let j=0;j<5;j++){
-      const stripe=lathe(p,j===2?M.gold:power,[[8.33+.31*j,0],[8.395+.31*j,0],
-        [8.395+.31*j,.066],[8.33+.31*j,.066],[8.33+.31*j,0]],0,0,0,14,.542)
-      stripe.rotation.z=.144
+  }
+  underside(g)
+  return batch(g)
+}
+// Keep the winding tails aligned with their plated holes on both sides.
+// The motor sits close to a backing plate. All solder relief fits in .37 mm.
+function underside(g:T.Group){
+  const rad=13.172
+  const mask=etching(1536,1536,c=>{
+    c.translate(768,768)
+    c.scale(768/rad,768/rad)
+    c.fillStyle='#0b2a24';c.fillRect(-14,-14,28,28)
+    function trace(col:string,w:number,...points:number[][]){
+      c.strokeStyle=col;c.lineWidth=w;c.lineJoin='round';c.lineCap='round'
+      c.beginPath()
+      points.forEach(([x,y],j)=>{if(j)c.lineTo(x,y);else c.moveTo(x,y)})
+      c.stroke()
+    }
+    function lane(start:number,end:number,r:number,w:number,color:string){
+      c.lineWidth=w;c.strokeStyle=color
+      c.beginPath();c.arc(0,0,r,start,end);c.stroke()
+    }
+    for(const [i,a] of teeth.entries()){
+      c.save();c.rotate(a)
+      const phase=i%3
+      const gold='#b89c64',silk='#c8d3bb'
+      for(let l=0;l<3;l++){
+        const ink=['#165345','#1f5943','#26654b'][l]
+        const r=3.76+l*.461
+        lane(-.352,.352,r,.275,ink)
+        if(phase===l)trace(ink,.24,[r,0],[5.346,0],[7.418,2.086],[7.984,2.086])
+        if(phase===(l+1)%3)trace(ink,.21,[r,-.504],[5.794,-.504],[7.38,-2.086],[7.984,-2.086])
+      }
+      for(const side of [-1,1]){
+        const y=side*2.086
+        trace('#317255',.28,[7.984,y],[8.977,y],[10.438,side*.631],[11.454,side*.631])
+        trace('#246143',.152,[9.062,side*2.67],[9.811,side*2.67],[11.248,side*1.234],[12.05,side*1.234])
+        trace('#316a52',.394,[5.463,side*1.414],[6.263,side*1.414],[7.086,side*2.086],[7.984,y])
+        c.strokeStyle=gold;c.lineWidth=.081;c.beginPath();c.arc(7.984,y,.698,-1.77,.668);c.stroke()
+      }
+      for(let l=0;l<3;l++)lane(-.34,.337,12.83-.268*l,.152,['#38634d','#22523c','#20543b'][l])
+      if(i===0){
+        c.fillStyle='#143b2e';c.fillRect(9.94,-2.862,2.284,5.724)
+        c.lineWidth=.089;c.strokeStyle=silk;c.strokeRect(9.93,-2.961,2.312,5.922)
+      }else if(phase===2){
+        trace(silk,.076,[11.358,-2.801],[11.358,2.546],[11.117,2.787],[8.903,2.787])
+        for(let n=-2;n<=2;n++)trace('#39805c',.214,[7.99,n*.51],[9.413,n*.51],[10.319,n*.817])
+      }else{
+        trace(silk,.093,[10.628,-1.39],[8.781,-1.39],[8.781,1.39],[10.628,1.39])
+        for(let l=0;l<3;l++)trace('#2d7358',.121,[5.573+l*.31,0],[6.392+l*.31,.83],[8.779,.83+l*.245])
+      }
+      lane(-.259,.214,3.088,.078,silk)
+      c.restore()
+    }
+    lane(0,tau,13.014,.061,'#a19262')
+  })
+  const green=finish(0xffffff,.322,.434,.72)
+  green.map=green.bumpMap=mask;green.bumpScale=.024
+  part(g,new T.RingGeometry(2.741,rad,148).rotateX(Math.PI),green,0,0,-4.776)
+  ring(g,M.bronze,2.863,.049,0,0,-4.787,86)
+  function via(p:T.Group,x:number,y:number){
+    disc(p,M.bronze,.158,.038,x,y,-4.794,16)
+    disc(p,M.black,.079,.041,x,y,-4.807,16)
+  }
+  for(const [i,a] of teeth.entries()){
+    const at=group(g);at.rotation.z=a
+    for(const d of [-1,1]){
+      const x=7.984,y=d*2.086
+      disc(at,M.gold,.527,.065,x,y,-4.793,26)
+      lathe(at,M.solder,[[0,-.278],[.141,-.294],[.215,-.261],[.341,-.143],
+        [.401,-.096],[.491,-.036],[.478,0],[0,0]],x,y,-4.808,28)
+      disc(at,M.copper,.117,.087,x,y,-5.065,16)
+      via(at,5.463,d*1.414)
+      if(i)via(at,12.05,d*1.234)
+    }
+    if(i===0){
+      for(let n=0;n<4;n++){
+        const y=1.419*(n-1.5)
+        box(at,M.gold,1.921,1.139,.072,11.106,y,-4.799,.028)
+        box(at,M.solder,1.621,.95,.113,11.101,y,-4.846,.051)
+        disc(at,M.black,.328,.059,11.046,y,-4.901,28)
+        ring(at,M.solder,.341,.081,11.046,y,-4.917,28)
+      }
+    }else if(i%3===2){
+      for(let n=-2;n<=2;n++)via(at,7.99,n*.51)
+      for(const y of [-.811,.811]){
+        box(at,M.solder,2,.854,.116,10.186,y,-4.827,.056)
+        box(at,y>0?M.cream:M.graphite,1.25,.931,.273,10.186,y,-4.921,.09)
+        for(const s of [-1,1])box(at,M.nickel,.359,.907,.24,10.186+s*.719,y,-4.899,.065)
+      }
+    }else{
+      for(const d of [-1,1]){
+        box(at,M.gold,.798,.737,.061,9.431,d*.606,-4.797,.033)
+        via(at,10.886,d*.634)
+      }
+      if(i%3===1){
+        disc(at,M.gold,.44,.061,11.262,-2.441,-4.799,24)
+        disc(at,M.gold,.364,.061,11.193,2.616,-4.799,24)
+      }
     }
   }
-  return batch(g)
 }
 function collar(){
   const g=group()

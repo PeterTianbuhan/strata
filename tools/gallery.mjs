@@ -2,35 +2,11 @@
 // thumbnail reopens the model at the exact pose, without a network server.
 import {writeFile} from 'node:fs/promises'
 import {resolve} from 'node:path'
-import {Euler,Quaternion} from 'three'
 import {launch} from './browser.mjs'
-import {collection} from './stills.mjs'
+import {collection,printPose} from './stills.mjs'
 import assert from 'node:assert/strict'
 
 const base=resolve(process.env.OUT||'Wallpapers')
-function anchor(spec){
- const [route,pos]=spec.split(':')
- const [id,next]=route.split('~')
- const [name,params]=id.split('@')
- const numeric=n=>Math.round(n*1e5)/1e5
- let angle=''
- if(params){
-  const [az=0,el=0,bank=0,zoom=1,x=0,y=0]=params.split(',').map(Number)
-  const rad=Math.PI/180
-  const q=new Quaternion().setFromEuler(new Euler(el*rad,az*rad,bank*rad,'YXZ'))
-  angle=[...q.toArray(),zoom,x,y].map(numeric).join(',')
- }
- if(!next)return name+'/'+Number(pos)+(angle?'/'+angle:'')
- // Interactive passages store the clock, while study views specify the
- // eased position. Invert the cubic ease before making the link.
- let lo=0,hi=1
- for(let k=0;k<32;k++){
-   const t=(lo+hi)*.5
-   if(t*t*(3-2*t)<+pos)lo=t
-   else hi=t
- }
- return [name+'~'+next,numeric((lo+hi)*.5),angle,'',1].join('/')
-}
 const sections=[]
 const browser=await launch()
 try {
@@ -72,7 +48,7 @@ try {
        return {data:out.toDataURL('image/jpeg',.93),light:light/(out.width*out.height),peak}
      },{width,height,x:width*(i%columns),y:height*Math.floor(i/columns),upright})
      assert.ok(thumb.light>.001&&thumb.peak>96,name+' is too dark')
-     const href='../Strata.html#'+anchor(art[layout])
+     const href='../Strata.html#'+printPose(art[layout])
      previews.push('<a href="'+href+'" aria-label="'+art.label+'"><img alt="" src="'+thumb.data+'"></a>')
    }
    const sheet=await page.evaluate(()=>document.querySelector('canvas').toDataURL('image/jpeg',.96).split(',')[1])

@@ -7,6 +7,7 @@ export interface Shot {
   el: number
   bank: number
   fill: number
+  rearFill?:number
   tint?: Vec
   exposure?: number
   diffuse?: number
@@ -20,6 +21,7 @@ export interface Study {
   branches: Study[]
   frame: (progress:number,portrait:number,wide?:number)=>Shot
   bounds: Box[]
+  clearance?: (axis:T.Vector3,span:number,progress:number)=>void
   lens?:boolean
   approach?:number
   surfaceSample?:T.Object3D

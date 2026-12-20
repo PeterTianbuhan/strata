@@ -51,13 +51,26 @@ function fingers(){
   batch(field)
   batch(hero)
   node.bounds=[envelope(focus,[38.32,37.82,2.549])]
+  node.clearance=(axis,span,t)=>{
+    // At grazing angles the row nearest the lens can pass through it.
+    // Slide the array back along the optical axis while the pin is lifted.
+    // Start the move far enough ahead that the nearest edge stays clear
+    // even while the tray is still travelling through a partial offset.
+    const depth=axis.dot(field.position.clone().sub(focus.position))
+      +Math.abs(axis.x)*18.5+Math.abs(axis.y)*19.1+axis.z*(axis.z<0?1.31:3.82)
+    const pull=Math.max(0,depth+.64*span)
+    const gap=focus.position.z-3.82-field.position.z
+    const safety=axis.z+gap/(pull+2.8*span)
+    const gain=smooth(.29,.625,t)*(1-smooth(.002,.041+.122*(1-smooth(.72,.826,t)),safety))
+    if(gain)field.position.addScaledVector(axis,-gain*pull)
+  }
   node.frame=(t,portrait)=>{
     const a=smooth(.017,.813,t),b=smooth(.406,1,t),c=smooth(.604,.968,t)
     const zoom=Math.exp(-2.557*a-.551*c)
     focus.scale.set(zoom,zoom,1+.188*c)
     hero.position.set(x,y,4.742*c)
     hero.rotation.z=1.18*c
-    field.position.z=.211*c
+    field.position.set(0,0,.211*c)
     focus.position.set(x*a,y*a,2.584+1.023*a+3.572*c)
     return {az:-18+66*a+39*b,el:16+41*a+15*b+3*c,bank:-5+31*a-1*c+portrait*(16+52*c),
       fill:.784+.216*a-.105*b,exposure:.995-.211*b,diffuse:.242*a,rack:.94*b,tint:[.29,.105,.025]}

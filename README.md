@@ -14,7 +14,7 @@
 
 | 想做的事 | 鼠标和键盘 | 触控 |
 | --- | --- | --- |
-| 自由转动 | 左键拖动 | 单指拖动 |
+| 自由转动 | 左键拖动，或在触控板上双指横滑 | 单指拖动 |
 | 转动地平线 | Q / E 或按住 Ctrl 左右拖 | 双指扭转 |
 | 拆开或装回 | 滚轮、上下键、按住 Shift 上下拖 | 双指上下滑 |
 | 放大细看 | 捏合、Shift 或 Ctrl 加滚轮、+ / − | 双指捏合 |
@@ -30,9 +30,11 @@
 | 全屏 | F | 取决于浏览器 |
 | 保存当前画面 | P | 有键盘时可用 |
 
-想贴着风扇观察，可以先右键点一下轴心，再转动或拆开显卡。镜头会跟随选中的位置。卷芯、弯曲的线缆和贴片胶膜展开时，也能跟随表面的一点。转到背面时，前面的部件可能会挡住它。右键单击空白处会退回原倍率并保留转角，R 会恢复整幅构图。这个动作在部件内可用，穿过两个层级的途中可以拖动旋转。
+想贴着风扇观察，可以先右键点一下轴心，再转动或拆开显卡。镜头会跟随选中的位置。卷芯、弯曲的线缆和贴片胶膜展开时，也能跟随表面的一点。转到背面时，前面的部件可能会挡住它。右键单击空白处会退回原倍率并保留转角，R 会恢复整幅构图。穿过两个层级时也能随时按住画面，选择旋转中心。点中即将进入的零件，镜头会跟着这个点进入下一层。如果点中旁边经过的东西，继续往前时，镜头会慢慢转回原来的目标。此处按 R 会一起恢复两端的取景。
 
-按 P 会用当前长宽比重新渲染一张长边 3840 像素的 PNG，采用 16 次采样。16∶9 屏幕可得到 3840 × 2160 的壁纸。构图停稳时，地址会记录当前部件、拆解位置、旋转中心、转角、倍率和平移。点进第二根内存条或某一颗显存时，地址里也会保留它的位置。收藏地址或刷新即可回到这里。在另一台机器上打开时，保留井号后面的部分即可。
+按 P 会用当前长宽比重新渲染一张长边 3840 像素的 PNG，采用 16 次采样。16∶9 屏幕可得到 3840 × 2160 的壁纸。把这张原始 PNG 拖回打开的 Strata 网页，就能从同一机位接着转动。图集附带的 32 张原图也能这样用。图片里只附带场景和镜头参数，网页在本地读取。窗口比例改变时会重新取景。截图或重新压缩过的图片可能没有这些参数。
+
+构图停稳时，地址会记录当前部件、拆解位置、旋转中心、转角、倍率和平移。点进第二根内存条或某一颗显存时，地址里也会保留它的位置。收藏地址或刷新即可回到这里。在另一台机器上打开时，保留井号后面的部分即可。
 
 ## 放映
 
@@ -59,9 +61,10 @@
 
 ## 参照
 
-以[一台真实装机](https://www.reddit.com/r/sffpc/comments/1n288q3/first_pc_build_fractal_terra_rtx_5070_fe/)为线索。用产品尺寸、拆机照和器件剖面重建模型。外壳、鳍片、线圈和连接器均为实时三维几何。机内走线、隐藏的安装细节、硅片纹理和微观层次经过艺术化取舍。跨尺度时会放大局部并调整间距。不能据此推断真实掩模、引脚电气定义、制造尺寸或拆装工序。
+以[一台真实装机](https://www.reddit.com/r/sffpc/comments/1n288q3/first_pc_build_fractal_terra_rtx_5070_fe/)为线索。用产品尺寸、拆机照和器件剖面重建模型。外壳、鳍片、线圈和连接器均为实时三维几何。机内走线、隐藏的安装细节、硅片纹理和微观层次经过艺术化取舍。跨尺度时会放大局部并调整间距。沿背面观察抬起的触点或穿过层级时，邻近零件会稍微后退，给镜头留出空间。不能据此推断真实掩模、引脚电气定义、制造尺寸或拆装工序。
 
 - 显卡外形和电路板参考 [KitGuru](https://www.kitguru.net/components/graphic-cards/dominic-moass/nvidia-rtx-5070-review/all/1/)、[LanOC](https://lanoc.org/review/video-cards/nvidia-rtx-5070-founders-edition?showall=1)、[ComputerBase](https://www.computerbase.de/artikel/grafikkarten/nvidia-geforce-rtx-5070-test.91530/) 和[快科技](https://m.mydrivers.com/newsview/1033848_all.html)的 RTX 5070 Founders Edition 照片。
+- 风扇电机背面的元件布局参考[一块风扇控制板](https://commons.wikimedia.org/wiki/File:Fan_Motor_PCB.jpg)。从硅基底背面望见的纹理受[红外背面成像](https://www.bunniestudios.com/blog/2023/infra-red-in-situ-iris-inspection-of-silicon/)启发，用正面几何的投影和假色表现。
 - 封装和芯片参考 [ASE 覆晶封装](https://ase.aseglobal.com/flip-chip-packaging/)、[IEEE 互连结构](https://web.stanford.edu/class/ee311/NOTES/Interconnect_Havemann.pdf#page=4) 和 [Berkeley FinFET](https://www2.eecs.berkeley.edu/Pubs/TechRpts/2018/Archive/EECS-2018-148.pdf#page=20)。散热器参考 [Celsia 热管剖面](https://celsiainc.com/wp-content/uploads/2017/05/Celsia-Datasheet-Heat-Pipe.pdf#page=1)。
 - 存储器结构参考 [TechInsights 的三星 GDDR7 分析](https://www.techinsights.com/blog/samsung-8gb-gddr7-k4v80165zc-floorplan-analysis)、[Micron GDDR7 封装](https://assets.micron.com/adobe/assets/urn%3Aaaid%3Aaem%3A087330f6-6d71-4575-b622-cb10f20cdaf0/original/as/gddr7-product-brief.pdf#page=2) 和 [Kioxia 三维闪存](https://www.kioxia.com/en-jp/business/news/2020/20200131-1.html)。
 - 整机参考 [Fractal Terra Jade](https://www.fractal-design.com/products/cases/terra-series/terra/terra-jade/)、[ROG Strix B850-I](https://rog.asus.com/uk/motherboards/rog-strix/rog-strix-b850-i-gaming-wifi/)、[Ryzen 7 9700X](https://www.amd.com/en/products/processors/desktops/ryzen/9000-series/amd-ryzen-7-9700x.html)、[AM5 插座图纸](https://static.deren.com/static/lib/ueditor/1.4.3/net/upload/file/20240711/6385628836295613387284466.pdf#page=1)、[Corsair 内存外形尺寸](https://help.corsair.com/hc/en-us/articles/34381966388881-RAM-Memory-Module-Dimensions) 和 [NH-L12Sx77](https://aphnetworks.com/reviews/noctua-nh-l12sx77/2)。
@@ -98,17 +101,21 @@ npm run capture
 node tools/wallpapers.mjs
 node tools/gallery.mjs
 node tools/gallery-check.mjs
+node tools/print-check.mjs
+node tools/handoff.mjs
 npm run portable
 node tools/sites.mjs
 STEP=15 SIZE=196x112,112x210 node tools/reveal.mjs
+PIN=1 STEP=3 SIZE=248x138,142x251 node tools/reveal.mjs
 node tools/proof.mjs
 LONG=1 node tools/proof.mjs
 node tools/motion.mjs
-STEP=12 node tools/orbits.mjs
+STEP=12 SIZE=240x135,120x220 node tools/orbits.mjs
+PASSAGES=1 STEP=15 POSES=.308,.51,.719 SIZE=228x132,126x249 node tools/orbits.mjs
 SAMPLES=10 MBIT=56 node tools/film.mjs
 FRAMES=8077 LOOP=1 node tools/film-check.mjs
 ```
 
-`npm run portable` 把构建好的单文件、图集和按键说明装进随身离线包，并解压核对内容。sites 测试重复零件的定位和恢复。reveal 对比仅渲染目标与渲染全部模型的两组深度测试结果，检查镜头转过侧面时的遮挡。
+`npm run portable` 把构建好的单文件、图集和按键说明装进随身离线包，并解压核对内容。print-check 用图集和现场保存的 PNG 还原机位。handoff 在跨层移动中选中表面，旋转后核对该点的位置。sites 测试重复零件的定位和恢复。reveal 对比仅渲染目标与渲染全部模型的两组深度测试结果，检查镜头转过侧面时的遮挡。
 
 机位存放在 tools/stills.mjs。单独重出一张可用 `LAYOUT=Portrait node tools/wallpapers.mjs 11-Copper`，完成后重新运行图集生成与检查。影片输出使用 Chrome 的 WebCodecs 接口和 ffmpeg。每五秒写入一个片段，中断后在同一份渲染副本上以同样参数运行会从最后保存的位置继续。源文件、成片和图集都在本机生成。

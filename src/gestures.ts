@@ -1,6 +1,6 @@
 import {MathUtils,Quaternion,Vector3} from 'three'
 import {tau} from './parts'
-import {Orbit} from './camera'
+import type {Orbit} from './camera'
 
 interface Actions {
   live:Orbit
@@ -14,16 +14,18 @@ interface Actions {
   darken:()=>void
   scrub:(p:number)=>void
   activate:(x:number,y:number)=>void
+  reset:()=>void
   focus:(x:number,y:number)=>void
   hover:(x:number,y:number)=>void
   ascend:()=>void
   hasParent:()=>boolean
 }
-type Drag={x:number,y:number,began:number,originY:number,progress:number,kind:'orbit'|'roll'|'slide'|'scrub'|'released',moved:boolean}
+type Drag={x:number,y:number,began:number,originY:number,progress:number,kind:'orbit'|'roll'|'slide'|'scrub'|'released',moved:boolean,caught:boolean}
 export function gestures(canvas:HTMLCanvasElement,api:Actions){
   const pointers=new Map<number,Drag>()
   const {live,target}=api
-  let lastWheel=0,reverse=0,backwards=0
+  let lastWheel=-Infinity,reverse=0,backwards=0
+  let horizontal=false
   let pair:{originY:number,x:number,y:number,span:number,angle:number,twist:boolean,
     start:number,mode:'wait'|'pinch'|'scrub'|'slide',progress:number}|null=null
   let pending=0,pointing=0,hoverX=0,hoverY=0
@@ -66,11 +68,7 @@ export function gestures(canvas:HTMLCanvasElement,api:Actions){
     target.pan.x+=dx/innerWidth;target.pan.y+=dy/innerHeight
     target.pan.clampScalar(-.83,.83)
   }
-  function reset(){
-    target.copy(new Orbit())
-    api.darken()
-    api.wake()
-  }
+  const reset=api.reset
   // Updating the centroid once per animation frame avoids interpreting the
   // first pointermove of a two-finger swipe as a pinch. Lock the gesture until
   // both fingers lift so a slight change of span cannot also open a part.
@@ -127,18 +125,32 @@ export function gestures(canvas:HTMLCanvasElement,api:Actions){
   canvas.addEventListener('wheel',e=>{
     if(e.metaKey)return
     e.preventDefault()
-    if(api.busy()||pointers.size)return
+    if(pointers.size)return
     if(e.ctrlKey||e.shiftKey||e.altKey){
+      if(api.busy())return
+      lastWheel=-Infinity
       const delta=e.deltaY||e.deltaX
       zoom(Math.exp(-delta*(e.ctrlKey?.011:.00165)),e.clientX,e.clientY)
       return
     }
-    if(!e.deltaY)return
-    api.takeOver()
+    if(!e.deltaY&&!e.deltaX)return
     const time=performance.now(),fresh=time-lastWheel>200
     lastWheel=time
-    let dy=e.deltaY*(e.deltaMode===1?19:e.deltaMode===2?innerHeight:1)
-    dy=Math.sign(dy)*Math.min(335,Math.abs(dy))
+    // Lock the dominant trackpad axis for a gesture, including momentum.
+    // A shallow diagonal should never both turn and open the assembly.
+    if(fresh)horizontal=Math.abs(e.deltaX)>Math.abs(e.deltaY)*1.25
+    const unit=e.deltaMode===1?19:e.deltaMode===2?innerHeight:1
+    if(horizontal){
+      if(!e.deltaX)return
+      api.takeOver(true)
+      api.pause()
+      spin(MathUtils.clamp(-e.deltaX*unit,-335,335)*.6,0)
+      api.darken();api.wake()
+      return
+    }
+    if(api.busy()||!e.deltaY)return
+    api.takeOver()
+    const dy=MathUtils.clamp(e.deltaY*unit,-335,335)
     if(dy>0||fresh){reverse=0;backwards=0}
     const p=api.progress()
     if(p===0&&dy<0&&api.hasParent()){
@@ -158,7 +170,7 @@ export function gestures(canvas:HTMLCanvasElement,api:Actions){
     const stopped=api.takeOver(true)
     canvas.setPointerCapture(e.pointerId)
     pointers.set(e.pointerId,{began:performance.now(),x:e.clientX,y:e.clientY,originY:e.clientY,
-      kind:e.shiftKey?'scrub':e.ctrlKey?'roll':e.button!==0||e.altKey?'slide':'orbit',progress:api.progress(),moved:stopped&&e.button===0&&!e.altKey})
+      kind:e.shiftKey?'scrub':e.ctrlKey?'roll':e.button!==0||e.altKey?'slide':'orbit',progress:api.progress(),moved:false,caught:stopped})
     if(pointers.size===2){
       const [a,b]=Array.from(pointers.values())
       a.moved=b.moved=true
@@ -224,7 +236,7 @@ export function gestures(canvas:HTMLCanvasElement,api:Actions){
     }else if(e.type==='pointerup'&&!api.busy()){
       const held=e.pointerType!=='mouse'&&performance.now()-start.began>480
       if(!start.moved&&(start.kind==='slide'||start.kind==='roll'||held))api.focus(e.clientX,e.clientY)
-      else if(!start.moved&&start.kind==='orbit')api.activate(e.clientX,e.clientY)
+      else if(!start.moved&&!start.caught&&start.kind==='orbit')api.activate(e.clientX,e.clientY)
       else if(start.kind==='scrub'&&start.progress===0&&
         e.clientY>start.originY+55&&api.hasParent())api.ascend()
     }

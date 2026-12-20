@@ -6,7 +6,7 @@ import {resolve,join} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import assert from 'node:assert/strict'
 import {launch} from './browser.mjs'
-import {collection} from './stills.mjs'
+import {collection,printPose} from './stills.mjs'
 
 const env=process.env, samples=Number(env.SAMPLES||32)
 const master=resolve(env.CAPTURE||'output/capture/index.html')
@@ -44,7 +44,8 @@ try{
     const spec=art[orientation]
     const file=join(dir,name+'.png')
     const stamp=join(records,orientation+'-'+name+'.json')
-    const job={sha,spec,samples,width,height}
+    const pose=printPose(spec)
+    const job={sha,spec,samples,width,height,pose}
     const record=await readFile(stamp,'utf8').then(s=>JSON.parse(s)).catch(()=>null)
     if(!env.FORCE&&record&&record.size>width*height*.25&&record.id===digest(JSON.stringify(job))&&await stat(file).then(s=>s.size===record.size).catch(()=>false)){
       console.log('cached',orientation,name)
@@ -52,7 +53,7 @@ try{
     }
     const begin=performance.now()
     const download=page.waitForEvent('download',{timeout:90000})
-    await page.evaluate(async({spec,name,samples})=>{
+    await page.evaluate(async({spec,name,samples,pose})=>{
       const [route,pos]=spec.split(':'),[id,next]=route.split('~')
       const node=window.director.catalog.get(id.split('@')[0])
       if(!node)throw Error('Invalid view '+spec)
@@ -64,10 +65,10 @@ try{
       if(!file)throw Error('PNG encoding failed')
       const tmp=document.createElement('a')
       tmp.download=name+'.png'
-      tmp.href=URL.createObjectURL(file)
+      tmp.href=URL.createObjectURL(window.printWithView(file,pose))
       tmp.click()
       setTimeout(()=>URL.revokeObjectURL(tmp.href),5000)
-    },{spec,name,samples})
+    },{spec,name,samples,pose})
     const item=await download
     const partial=file+'.part'
     await item.saveAs(partial)

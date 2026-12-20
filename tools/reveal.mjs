@@ -7,7 +7,8 @@ import {mkdir,writeFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
 
 const env=process.env,subjects=process.argv.slice(2)
-const progress=(env.POSES||'.315,.51,.635,.75,.87').split(',').map(Number)
+const pin=!!env.PIN
+const progress=(env.POSES||(pin?'.68,.76,.83,.92,1':'.315,.51,.635,.75,.87')).split(',').map(Number)
 const step=Number(env.STEP||15)
 const browser=await launch()
 const errors=[]
@@ -20,7 +21,7 @@ try{
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,180))})
   await page.goto(pathToFileURL(resolve(env.CAPTURE||'output/capture/index.html')).href)
   await page.waitForSelector('canvas[data-ready=yes]')
-  const data=await page.evaluate(({progress,step,subjects})=>{
+  const data=await page.evaluate(({progress,step,subjects,pin})=>{
     const {director:d,studio:s,feature}=window
     window.draw(0,'card')
     const {renderer:gl,camera:cam}=s,w=s.target.width,h=s.target.height
@@ -51,13 +52,32 @@ try{
     s.render=()=>{
       d.current.body.updateWorldMatrix(true,true)
       cam.updateMatrixWorld()
-      whole=count(child.body)
+      whole=count(child)
       shown=count(d.current.body)
     }
-    for(const root of d.catalog.values())for(const branch of root.branches){
+    if(pin){
+      const contact=d.catalog.get('contact')
+      d.select(contact)
+      child=contact.body.children[1]
+      contact.body.traverse(o=>{if(o.isMesh)o.material=black})
+      child.traverse(o=>{if(o.isMesh)o.material=white})
+      const steps=Math.ceil(360/step)
+      for(const p of progress)for(const a of [0,1,2]){
+        for(let i=0;i<(a===2?steps*3:steps);i++){
+          const angle=i*360/steps
+          if(a===2){
+            const y=1-(i+.5)*2/(steps*3),r=Math.sqrt(1-y*y)
+            axis.set(r*Math.cos(i*2.399963),y,r*Math.sin(i*2.399963))
+            orbit.q.setFromUnitVectors(axis.clone().set(0,0,1),axis)
+          }else orbit.q.setFromAxisAngle(axis.set(a,1-a,0),angle*Math.PI/180)
+          d.draw(p,orbit)
+          rows.push({id:'contact',p,a,angle,lens:false,whole,shown,share:whole?+(shown/whole).toFixed(4):0})
+        }
+      }
+    }else for(const root of d.catalog.values())for(const branch of root.branches){
       const id=root.id+'~'+branch.id
       if(subjects.length&&!subjects.includes(id))continue
-      d.select(root);child=branch
+      d.select(root);child=branch.body
       const saved=new Map()
       root.body.traverse(o=>{if(o.isMesh){saved.set(o,o.material);o.material=black}})
       branch.body.traverse(o=>{if(o.isMesh)o.material=white})
@@ -74,8 +94,8 @@ try{
     if(gl.getContext().isContextLost())throw Error('ID pass lost WebGL context')
     ids.dispose()
     return rows
-  },{progress,step,subjects})
-  await writeFile('output/proof/reveal-'+(env.LABEL||'all')+'-'+size+'.json',JSON.stringify(data))
+  },{progress,step,subjects,pin})
+  await writeFile('output/proof/reveal-'+(env.LABEL||(pin?'pin':'all'))+'-'+size+'.json',JSON.stringify(data))
   console.log(size,data.length,'views')
   for(const p of progress)for(const lens of [true,false]){
     const items=data.filter(t=>t.p===p&&t.lens===lens)

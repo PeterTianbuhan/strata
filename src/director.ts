@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {compose,Orbit,type Anchor} from './camera'
+import {compose,Orbit,type Anchor,anchorPoint} from './camera'
 import type {Study} from './model'
 import {lerp,smooth} from './parts'
 import {Studio} from './studio'
@@ -124,6 +124,28 @@ export class Director {
     const localAxis=facing.clone().applyQuaternion(parent.body.getWorldQuaternion(new T.Quaternion()).invert())
     const grazing=branch.lens&&!branch.surfaceSample?1-smooth(.206,.462,localAxis.z):0
     const offAxis=Math.max(grazing,smooth(.254,.467,travelAngle))
+    // A picked point on the destination survives in both assemblies.
+    // A point on a passing neighbour follows its displacement until the
+    // viewer moves on. Ease back to the incoming part before the cut.
+    function followPassingPart(){
+      if(!from?.anchors.size)return
+      let origin:T.Vector3|undefined
+      for(const [anchor,weight] of from.anchors){
+        if(anchor.release==null)continue
+        const end=Math.min(1,anchor.release+.264)
+        if(t>=end)continue
+        if(!origin){
+          parent.body.updateWorldMatrix(true,true)
+          origin=v.focus.clone()
+        }
+        const point=anchorPoint(parent,anchor)
+        if(!point)continue
+        const delta=point.sub(origin)
+        if(delta.length()>a.span*6)continue
+        const follow=1-smooth(anchor.release,end,t)
+        v.focus.addScaledVector(delta,follow*weight)
+      }
+    }
     const scale=parent.body.getWorldScale(new T.Vector3()).x
     const front=new Map<T.Object3D,number>()
     if(offAxis){
@@ -180,6 +202,7 @@ export class Director {
         }
         clear(o,removed.get(o)!)
       }
+      followPassingPart()
       this.paint(v,smooth(.356,.629,t)*(1-smooth(.788,.941,t)))
       for(const [o,pos] of removed)o.position.copy(pos)
       branch.body.visible=false
@@ -220,6 +243,7 @@ export class Director {
       o.position.add(local)
       clear(o,undo.get(o)!)
     }
+    followPassingPart()
     this.paint(v,Math.max(v.rack,offAxis*.714*smooth(.103,.416,t)*(1-smooth(.52,.797,t))))
     for(const [o,origin] of undo)o.position.copy(origin)
   }
@@ -250,30 +274,45 @@ export class Director {
     }
     return hits[0]
   }
-  anchor(x:number,y:number):Anchor|undefined{
+  anchor(x:number,y:number){
     const hit=this.nearest(x,y)
+    return hit&&this.bind(this.current,hit)
+  }
+  passageAnchor(x:number,y:number,branch:Study,t:number){
+    // The lens mesh hides again after drawing. Use the matrices from the
+    // rendered frame, before the displaced objects return to their homes.
+    const prev=branch.body.visible
+    branch.body.visible=true
+    const hit=this.nearest(x,y)
+    branch.body.visible=prev
     if(!hit)return
+    const from=this.bind(this.current,hit),to=this.bind(branch,hit)
+    if(from&&!to)from.release=t
+    return {from,to}
+  }
+  private bind(node:Study,hit:T.Intersection):Anchor|undefined{
     const object=hit.object
     const path:number[]=[]
-    for(let child=object;child!==this.current.body;){
+    for(let child=object;child!==node.body;){
       if(!child.parent)return
       path.unshift(child.parent.children.indexOf(child))
       child=child.parent
     }
     // A package and its replicas have different mesh trees. A rigid point
     // on the case belongs to its position in the bank across a swap.
-    const top=this.current.body.children[path[0]]
-    for(const {site} of this.current.branches){
+    const localTo=(o:T.Object3D)=>hit.point.clone().applyMatrix4(o.matrixWorld.clone().invert())
+    const top=node.body.children[path[0]]
+    for(const {site} of node.branches){
       if(!site?.swap)continue
       const slot=site.parts.indexOf(top)
       if(slot<0)continue
-      return {path:[this.current.body.children.indexOf(site.original[slot])],local:top.worldToLocal(hit.point.clone())}
+      return {path:[node.body.children.indexOf(site.original[slot])],local:localTo(top)}
     }
     if(object instanceof T.Mesh&&!(object instanceof T.InstancedMesh)&&
       object.geometry.attributes.position.usage===T.DynamicDrawUsage&&hit.faceIndex!=null&&hit.barycoord){
       return {path,local:hit.barycoord.clone(),face:hit.faceIndex}
     }
-    return {path,local:object.worldToLocal(hit.point.clone())}
+    return {path,local:localTo(object)}
   }
   hit(x:number,y:number,activate=false) {
     const view=this.view

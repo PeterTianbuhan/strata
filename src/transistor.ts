@@ -2,6 +2,7 @@ import * as T from 'three'
 import {batch,box,disc,group,lathe,plate,random,smooth,tau,type Parent} from './parts'
 import {study,envelope} from './model'
 import {deposited} from './crystal'
+import {backlight} from './backlight'
 
 const bulkSi=deposited(0x222734,.215,.765,.25,.74,.53,.23)
 const crystal=deposited(0x4b7082,.207,.704,.32,.73,.92,.76)
@@ -37,7 +38,7 @@ function over(p:Parent,m:T.Material,length:number,y:number,width:number,z:number
 }
 function wafer(p:Parent){
   // The substrate and field oxide remain exposed at the fracture plane.
-  box(p,bulkSi,27.91,21.89,2.73,0,0,-2.716,.054,1)
+  const substrate=box(p,bulkSi,27.91,21.89,2.73,0,0,-2.716,.054,1)
   box(p,buried,27.86,21.8,.177,0,0,-1.28,.036)
   box(p,crystal,27.86,21.84,.103,0,0,-1.151,.024)
   box(p,silica,27.85,21.82,.831,0,0,-.701,.045)
@@ -100,6 +101,7 @@ function wafer(p:Parent){
       box(p,i%3?buried:bulkSi,.049,21.78,h,13.953*d,0,z)
     }
   }
+  backlight(p,substrate,.35,3.26)
 }
 function contact(p:Parent,x:number,y:number,height:number,base:number){
   const b=group(p,x,y,base)
