@@ -61,7 +61,7 @@ uniform sampler2D image;
 uniform sampler2D zbuf;
 uniform vec2 resolution;
 uniform float nearZ, farZ, span;
-uniform float exposure, opening, weight, phaseSeed;
+uniform float exposure, opening, weight, phaseSeed, rack;
 uniform vec3 tint;
 #include <tonemapping_pars_fragment>
 float hash(vec2 p){
@@ -89,6 +89,29 @@ float contact(float z,vec2 uv){
   }
   return exp(-.28*total);
 }
+// A rack focus follows the surface sample. Reject nearer depths when
+// gathering the out-of-focus background so copper edges stay clean.
+vec4 defocus(vec4 col,vec2 uv,float depth,float amount){
+  float coc=smoothstep(.06,.94,depth/span-3.16)*amount;
+  if(coc<.001)return col;
+  vec2 p=vec2(1.,0.);
+  float angle=6.283185*hash(floor(gl_FragCoord.xy)+phaseSeed*.14);
+  p=vec2(cos(angle),sin(angle));
+  vec4 sum=col;
+  float weightSum=1.;
+  vec2 stepUV=.016*resolution.y/resolution*coc;
+  for(int i=0;i<21;i++){
+    vec2 at=uv+stepUV*p*sqrt((float(i)+.85)/21.);
+    float dz=(depth-zAt(at))/span;
+    float k=1.-smoothstep(.207,.348,dz);
+    sum+=texture2D(image,at)*k;
+    weightSum+=k;
+    p=mat2(-.73737,.67549,-.67549,-.73737)*p;
+  }
+  vec4 blur=sum/weightSum;
+  blur.rgb*=1.-.51*coc;
+  return blur;
+}
 vec3 backdrop(vec2 uv){
   vec2 p=uv-.5;
   p.x*=min(2.,resolution.x/resolution.y);
@@ -101,7 +124,8 @@ vec3 backdrop(vec2 uv){
   float softLight=exp(-dot((p-vec2(-.21,.034))*(p-vec2(-.21,.034)),vec2(5.2,15.)));
   base+=softLight*vec3(.033,.053,.072);
   base*=1.-.27*smoothstep(.135,.756,length(p));
-  float shadow=exp(-pow((uv.y-.142)*15.,2.)-pow(p.x*2.72,2.));
+  vec2 footprint=vec2((uv.y-.142)*15.,p.x*2.72);
+  float shadow=exp(-dot(footprint,footprint));
   return (base+tint*glow*.09)*(1.-.48*shadow*(1.-opening));
 }
 void main(){
@@ -112,6 +136,7 @@ void main(){
   if(c.a>.001) {
     float z=zAt(uv);
     float ao=contact(z,uv);
+    if(rack>.001)c=defocus(c,uv,z,rack);
     vec2 p=(uv-.5)*vec2(min(1.8,resolution.x/resolution.y),1.);
     float wall=p.x*.61+p.y*.89;
     float sheet=mix(.18,1.12,smoothstep(-.26,.041,abs(wall)-.164));
@@ -163,7 +188,7 @@ export class Studio {
       depthTest:false,depthWrite:false,transparent:true,
       uniforms:{
         image:{value:target.texture},zbuf:{value:target.depthTexture},resolution:{value:this.size},
-        phaseSeed:{value:0},weight:{value:1},exposure:{value:.89},tint:{value:new T.Vector3()},opening:{value:0},nearZ:{value:1},farZ:{value:2000},span:{value:100}
+        rack:{value:0},phaseSeed:{value:0},weight:{value:1},exposure:{value:.89},tint:{value:new T.Vector3()},opening:{value:0},nearZ:{value:1},farZ:{value:2000},span:{value:100}
       },
       vertexShader:'varying vec2 vUv; void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
       fragmentShader:fragment

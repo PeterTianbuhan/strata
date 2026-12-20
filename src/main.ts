@@ -1,9 +1,9 @@
-import {Euler} from 'three'
+import {Euler,Quaternion,Vector3} from 'three'
 import {Orbit} from './camera'
 import {gestures} from './gestures'
 import {Director} from './director'
 import {card} from './card'
-import {clamp,lerp,smooth} from './parts'
+import {clamp,lerp,smooth,tau} from './parts'
 import type {Study} from './model'
 
 const canvas=document.querySelector('canvas')!
@@ -17,6 +17,26 @@ let raf=0,last=0,turning=false
 let cross:{branch:Study,step:number,sign:number,from:Orbit,to:Orbit}|null=null
 let glide:{from:number,to:number,step:number}|null=null
 let exporting=false
+let spin:{origin:Orbit,seconds:number}|null=null
+const spinAxis=new Vector3(0,1,.185).normalize()
+const arc=new Quaternion()
+function turntable(){
+  if(cross)return
+  if(spin){takeOver();return}
+  glide=null
+  target=p;turning=false
+  aim.copy(orbit)
+  spin={origin:orbit.clone(),seconds:0}
+  darken()
+  wake()
+}
+function takeOver(){
+  if(!spin)return false
+  spin=null
+  aim.copy(orbit)
+  wake()
+  return true
+}
 let settle=0,polish=0
 function cancelPolish(){
   clearTimeout(settle)
@@ -56,7 +76,7 @@ function resize(){
 }
 function fromURL(){
   const [id,pos,angle]=location.hash.slice(1).split('/')
-  cross=glide=null
+  cross=glide=spin=null
   if(raf)cancelAnimationFrame(raf)
   raf=hover=0
   turning=false
@@ -81,7 +101,14 @@ function tick(time:number) {
   if(time-lastHover>740)hover=0
   director.spotGain=lerp(director.spotGain,hover,blend)
   if(director.spotGain<.002)director.spotGain=0
-  if(cross){
+  if(spin){
+    const s=spin.seconds+=dt
+    const phase=(s<1.2?s*s/2.4:s-.6)/22
+    arc.setFromAxisAngle(spinAxis,tau*(phase%1))
+    orbit.q.copy(spin.origin.q).multiply(arc).normalize()
+    aim.copy(orbit)
+    director.draw(p,orbit)
+  }else if(cross){
     cross.step=clamp(cross.step+cross.sign*dt/(reduced.matches?.01:cross.branch.lens?1.95:1.16))
     if(cross.step>0&&cross.step<1) stillFrame()
     else {
@@ -102,7 +129,7 @@ function tick(time:number) {
     if(Math.abs(p-target)<.00035&&!glide) p=target
     director.draw(p,orbit)
   }
-  if(cross||glide||turning||p!==target||director.spotGain||hover){
+  if(spin||cross||glide||turning||p!==target||director.spotGain||hover){
     canvas.dataset.ready='moving'
     raf=requestAnimationFrame(tick)
   } else syncURL()
@@ -148,7 +175,7 @@ function activate(x:number,y:number){
 }
 const input=gestures(canvas,{
   live:orbit,target:aim,progress:()=>p,busy:()=>!!cross,
-  wake,darken,ascend,activate,
+  wake,darken,ascend,activate,takeOver,turntable,
   hasParent:()=>director.current!==director.root,
   pause(){glide=null;target=p},
   scrub(delta){
@@ -157,7 +184,7 @@ const input=gestures(canvas,{
     wake()
   },
   hover(x,y){
-    if(p!==1||glide||turning)return
+    if(spin||p!==1||glide||turning)return
     if(director.hit(x,y)){
       canvas.style.cursor='pointer'
       lastHover=performance.now()
@@ -193,6 +220,15 @@ async function save(){
 }
 addEventListener('keydown',e=>{
   if(e.ctrlKey||e.metaKey||e.altKey)return
+  const key=e.key.toLowerCase()
+  if(key==='t'){
+    if(!e.repeat)turntable()
+    e.preventDefault();return
+  }
+  if(spin&&key!=='p'&&key!=='f'){
+    takeOver()
+    if(key==='escape'||e.code==='Space'){e.preventDefault();return}
+  }
   if(e.key==='Escape'||e.key==='Backspace')ascend()
   else if(e.code==='Space'){
     if(glide){target=p;glide=null}
@@ -226,7 +262,7 @@ if(import.meta.env.DEV)Object.assign(window,{studio,director,draw:(n:number,rout
   const [id,params]=route.split('@')
   if(raf)cancelAnimationFrame(raf)
   raf=0
-  glide=cross=null
+  glide=cross=spin=null
   const dest=director.catalog.get(id)!
   if(director.current!==dest)director.select(dest)
   p=target=n;director.spotGain=hover=0

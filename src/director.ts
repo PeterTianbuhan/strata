@@ -6,14 +6,19 @@ import {Studio} from './studio'
 
 type View=ReturnType<typeof compose>
 function interpolate(a:View,b:View,t:number):View {
-  const push=t+.47*t*(1.-t)
+  const scaleGap=smooth(3,18,a.span/b.span)
+  // For a reversal, cross the thin edge while the surrounding assembly
+  // still gives the shot depth. Reserve the later part of the move for detail.
+  const reverse=smooth(.8,2.94,a.rotation.angleTo(b.rotation))
+  const turn=1-(1-t)**(1+1.06*reverse)
+  const push=1-(1-t)**(1.39+.49*scaleGap)
   const span=Math.exp(lerp(Math.log(a.span),Math.log(b.span),push))
   // Pull the part into the centre at a constant *screen* speed, including
   // journeys between two very different orders of magnitude.
   const travel=1-(1-push)*span/a.span
   return {
     span, zoom:lerp(a.zoom,b.zoom,t),pan:a.pan.clone().lerp(b.pan,t),
-    focus:a.focus.clone().lerp(b.focus,travel),rotation:a.rotation.clone().slerp(b.rotation,t),
+    focus:a.focus.clone().lerp(b.focus,travel),rotation:a.rotation.clone().slerp(b.rotation,turn),
     tint:a.tint.clone().lerp(b.tint,t),exposure:lerp(a.exposure,b.exposure,t),
     opening:lerp(a.opening,b.opening,t)
   }
@@ -65,7 +70,7 @@ export class Director {
     this.spotGain=0
   }
   get aspect(){return this.studio.camera.aspect}
-  paint(view:View) {
+  paint(view:View,rack=0) {
     this.view=view
     const {camera:cam,quad}=this.studio
     cam.near=view.span*.4;cam.far=view.span*8
@@ -78,6 +83,7 @@ export class Director {
     projection.elements[8]=-view.pan.x*2
     projection.elements[9]=view.pan.y*2
     cam.projectionMatrixInverse.copy(projection).invert()
+    quad.material.uniforms.rack.value=rack
     quad.material.uniforms.exposure.value=view.exposure
     quad.material.uniforms.tint.value=view.tint
     this.spot.intensity=this.spotGain*view.span*view.span*.038
@@ -116,12 +122,13 @@ export class Director {
           o.position.addScaledVector(normal,-retreat*10*b.span/parentScale)
         }
       }
-      this.paint(v)
+      this.paint(v,smooth(.356,.629,t)*(1-smooth(.788,.941,t)))
       for(const [o,pos] of removed)o.position.copy(pos)
       branch.body.visible=false
       return
     }
-    const delta=smooth(.03,1,t)**1.52
+    const gap=smooth(2.7,15,a.span/b.span)
+    const delta=smooth(.03+.071*gap,1,t)**(1.52+.39*gap)
     const undo=new Map<T.Object3D,T.Vector3>()
     for(const o of parent.body.children){
       if(o===branch.body)continue
@@ -150,7 +157,12 @@ export class Director {
     // Raycaster itself also visits hidden meshes. Skip sealed subassemblies,
     // such as an entire micrograph under a die or the wick inside a tube.
     const visible:T.Object3D[]=[]
-    this.current.body.traverseVisible(o=>{if(o instanceof T.Mesh)visible.push(o)})
+    this.current.body.traverseVisible(o=>{
+      if(!(o instanceof T.Mesh))return
+      // A sphere alone rejects few rays on a thin circuit or fin array.
+      if(o.geometry.boundingBox===null)o.geometry.computeBoundingBox()
+      visible.push(o)
+    })
     const hits=this.ray.intersectObjects(visible,false)
     for(const h of hits) {
       let o=h.object

@@ -65,6 +65,13 @@ try{
   assert.equal(await wait('package'),'package/0')
   await pair([121,340],[251,347],[129,450],[248,457])
   await wait('board',1)
+  await send('touchStart',[148,405],[235,418])
+  await page.waitForTimeout(693)
+  await send('touchEnd')
+  await page.waitForSelector('canvas[data-ready=moving]')
+  await page.waitForTimeout(640)
+  await page.touchscreen.tap(92,400)
+  assert.notEqual(await wait('board',1),'board/1')
   assert.deepEqual(errors,[])
   console.log('OK, touch rotation, two-finger zoom, pan, reset, assembly, parent and staggered release')
 }finally{await browser.close()}

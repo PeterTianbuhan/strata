@@ -27,14 +27,15 @@ export function die(){
   label.material=ink
   attach(node,interconnect(),.416,.86,.356)
   node.bounds=[envelope(layer,[siliconW,siliconH,1.14])]
-  node.frame=(t)=>{
+  node.frame=(t,portrait)=>{
     const a=smooth(0,.96,t),tilt=smooth(.12,.66,t)
     film.scan.value=smooth(.102,.89,t)
     residue.visible=t<.238
     transfer.opacity=ink.opacity=1-smooth(.02,.234,t)
     transfer.alphaTest=.003
-    return {az:-28+9*a,el:26+16*tilt-19*smooth(.48,1,t),bank:4-2*a,
-      fill:.776+.068*a,tint:[.18,.02,.22],exposure:.947}
+    const push=smooth(.031,.523,t)*(1-smooth(.568,.984,t))
+    return {az:-28+9*a-11*push,el:26+16*tilt-19*smooth(.48,1,t)+12*push,bank:4-2*a-13*push,
+      fill:.776+.068*a+(.657+.17*portrait)*push,tint:[.18,.02,.22],exposure:1.084}
   }
   return node
 }

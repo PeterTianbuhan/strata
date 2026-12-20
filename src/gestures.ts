@@ -9,6 +9,8 @@ interface Actions {
   busy:()=>boolean
   wake:()=>void
   pause:()=>void
+  takeOver:()=>boolean
+  turntable:()=>void
   darken:()=>void
   scrub:(p:number)=>void
   activate:(x:number,y:number)=>void
@@ -23,7 +25,7 @@ export function gestures(canvas:HTMLCanvasElement,api:Actions){
   let lastWheel=0,reverse=0,backwards=0
   let pair:{originY:number,x:number,y:number,span:number,
     start:number,mode:'wait'|'pinch'|'scrub'|'slide',progress:number}|null=null
-  let pending=0
+  let pending=0,pointing=0,hoverX=0,hoverY=0
   const vector=new Vector3(),delta=new Quaternion()
   function spin(dx:number,dy:number) {
     // Drag in screen space. The two axes follow the camera across the poles
@@ -36,6 +38,7 @@ export function gestures(canvas:HTMLCanvasElement,api:Actions){
   }
   function zoom(by:number,x=innerWidth*.5,y=innerHeight*.5){
     if(api.busy())return
+    api.takeOver()
     const z=MathUtils.clamp(target.zoom*by,.65,4)
     const ratio=z/target.zoom
     target.pan.multiplyScalar(ratio)
@@ -104,6 +107,7 @@ export function gestures(canvas:HTMLCanvasElement,api:Actions){
       return
     }
     if(!e.deltaY)return
+    api.takeOver()
     const time=performance.now(),fresh=time-lastWheel>200
     lastWheel=time
     let dy=e.deltaY*(e.deltaMode===1?19:e.deltaMode===2?innerHeight:1)
@@ -122,9 +126,11 @@ export function gestures(canvas:HTMLCanvasElement,api:Actions){
   canvas.addEventListener('pointerdown',e=>{
     if(api.busy()||pointers.size>=2||e.button>2)return
     api.darken()
+    cancelAnimationFrame(pointing);pointing=0
+    const stopped=api.takeOver()
     canvas.setPointerCapture(e.pointerId)
     pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,originY:e.clientY,
-      kind:e.shiftKey?'scrub':e.button!==0||e.altKey?'slide':'orbit',progress:api.progress(),moved:false})
+      kind:e.shiftKey?'scrub':e.button!==0||e.altKey?'slide':'orbit',progress:api.progress(),moved:stopped})
     if(pointers.size===2){
       const [a,b]=Array.from(pointers.values())
       a.moved=b.moved=true
@@ -139,7 +145,13 @@ export function gestures(canvas:HTMLCanvasElement,api:Actions){
     if(api.busy())return
     const start=pointers.get(e.pointerId)
     if(!start){
-      if(e.pointerType==='mouse'&&!pointers.size)api.hover(e.clientX,e.clientY)
+      if(e.pointerType==='mouse'&&!pointers.size){
+        hoverX=e.clientX;hoverY=e.clientY
+        if(!pointing)pointing=requestAnimationFrame(()=>{
+          pointing=0
+          if(!api.busy()&&!pointers.size)api.hover(hoverX,hoverY)
+        })
+      }
       return
     }
     if(start.kind==='released'&&!pair)return
@@ -174,7 +186,11 @@ export function gestures(canvas:HTMLCanvasElement,api:Actions){
       pair=null
       if(e.type==='pointerup'&&!api.busy()){
         if(ended.mode==='scrub'&&ended.progress===0&&ended.y>ended.originY+55&&api.hasParent())api.ascend()
-        if(ended.mode==='wait'&&performance.now()-ended.start<320)reset()
+        if(ended.mode==='wait'){
+          const time=performance.now()-ended.start
+          if(time<320)reset()
+          else if(time>580)api.turntable()
+        }
       }
     }else if(e.type==='pointerup'&&!api.busy()){
       if(!start.moved&&start.kind==='orbit')api.activate(e.clientX,e.clientY)
@@ -186,6 +202,9 @@ export function gestures(canvas:HTMLCanvasElement,api:Actions){
   canvas.addEventListener('pointerup',end)
   canvas.addEventListener('pointercancel',end)
   canvas.addEventListener('lostpointercapture',end)
-  canvas.addEventListener('pointerleave',()=>{if(!pointers.size)api.darken()})
+  canvas.addEventListener('pointerleave',()=>{
+    cancelAnimationFrame(pointing);pointing=0
+    if(!pointers.size)api.darken()
+  })
   return {pressed:()=>pointers.size>0,zoom,reset}
 }
